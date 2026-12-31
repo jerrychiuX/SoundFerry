@@ -64,8 +64,6 @@ class CastService : Service() {
     private var testToneThread: Thread? = null
 
     // 手机外放自动静音与物理音量键监听
-    @Volatile private var savedPhoneVolume = -1
-    private var audioMgr: AudioManager? = null
     private val uiHandler = Handler(Looper.getMainLooper())
     private var remoteVolume: RemoteVolume? = null
 
@@ -81,21 +79,14 @@ class CastService : Service() {
     // 观察 CastController 状态刷新通知
     @Volatile private var serviceScope: CoroutineScope? = null
 
-    /** 投送时手机外放保持静音；个别情况下音量键仍会落到手机媒体音量上，这里转成一次音箱音量调节。 */
-    private val volPoller = object : Runnable {
-        override fun run() {
-            if (stopping || activeSenders.isEmpty()) return
-            val am = audioMgr
-            try {
-                if (am != null && am.getStreamVolume(AudioManager.STREAM_MUSIC) != 0) {
-                    am.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0)
-                    if (CastController.state.value.dualConfig.hardwareVolControl) {
-                        CastController.setVolume(CastController.state.value.volume + RemoteVolume.STEP)
-                        remoteVolume?.claim()
-                    }
-                }
-            } catch (_: Exception) {}
-            uiHandler.postDelayed(this, 100)
+    /** 音乐应用在前台时，音量键会落到手机媒体音量上，这里转成一次音箱音量调节。 */
+    private val phoneMute by lazy {
+        PhoneMute(this) { step ->
+            val st = CastController.state.value
+            if (!stopping && st.connected && st.dualConfig.hardwareVolControl) {
+                CastController.setVolume(st.volume + step * RemoteVolume.STEP)
+                remoteVolume?.claim()
+            }
         }
     }
 
@@ -116,34 +107,6 @@ class CastService : Service() {
     private fun releaseRemoteVolume() {
         remoteVolume?.stop()
         remoteVolume = null
-    }
-
-    private fun muteSpeaker() {
-        val am = getSystemService(AUDIO_SERVICE) as AudioManager
-        audioMgr = am
-        val cur = am.getStreamVolume(AudioManager.STREAM_MUSIC)
-        if (savedPhoneVolume < 0) savedPhoneVolume = cur
-        if (cur != 0) {
-            try {
-                am.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0)
-            } catch (_: Exception) {}
-        }
-        uiHandler.removeCallbacks(volPoller)
-        uiHandler.postDelayed(volPoller, 100)
-    }
-
-    private fun unmuteSpeaker() {
-        val saved = savedPhoneVolume
-        if (saved < 0) return
-        savedPhoneVolume = -1
-        uiHandler.removeCallbacks(volPoller)
-        val am = audioMgr ?: (getSystemService(AUDIO_SERVICE) as AudioManager)
-        try {
-            val cur = am.getStreamVolume(AudioManager.STREAM_MUSIC)
-            if (cur <= 1 && cur != saved) {
-                am.setStreamVolume(AudioManager.STREAM_MUSIC, saved, 0)
-            }
-        } catch (_: Exception) {}
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -247,7 +210,7 @@ class CastService : Service() {
         )
 
         // 投送启动：自动静音手机外放，开启物理音量键联动
-        muteSpeaker()
+        phoneMute.start()
 
         // 启动反应式状态监听，当音量或配置变化时即时刷新通知；运行推流时长计数与定时重连
         serviceScope?.cancel()
@@ -498,7 +461,7 @@ class CastService : Service() {
 
     private fun pauseMediaPlayback() {
         try {
-            val am = audioMgr ?: (getSystemService(AUDIO_SERVICE) as AudioManager)
+            val am = getSystemService(AUDIO_SERVICE) as AudioManager
             val now = SystemClock.uptimeMillis()
             val down = android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_MEDIA_PAUSE, 0)
             val up = android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_MEDIA_PAUSE, 0)
@@ -536,7 +499,7 @@ class CastService : Service() {
         startedStates = BooleanArray(0)
         hasCapturedPcm = false
         hasPushedFirstFrame = false
-        unmuteSpeaker()
+        phoneMute.stop()
         stopTestTone()
         for (snd in activeSenders) {
             snd.stop()
