@@ -13,7 +13,7 @@ android {
         minSdk 29
         targetSdk 36
         versionCode 230
-        versionName "2.3.0"
+        versionName "2.3.0-pin"
     }
 
     def keystorePropsFile = rootProject.file("keystore.properties")

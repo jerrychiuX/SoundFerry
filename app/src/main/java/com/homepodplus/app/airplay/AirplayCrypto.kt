@@ -173,14 +173,15 @@ object AirplayCrypto {
     }
 
     fun ed25519Sign(seed: ByteArray, msg: ByteArray): ByteArray {
-        // BC's rfc8032 API only exposes random private-key generation; a
-        // deterministic seed-based path is needed for HAP PIN pairing
-        // (Apple TV). HomePod transient pairing does not use Ed25519.
-        throw UnsupportedOperationException("Ed25519 sign: PIN 配对路径暂未启用")
+        require(seed.size == 32)
+        val sig = ByteArray(Ed25519.SIGNATURE_SIZE)
+        Ed25519.sign(seed, 0, msg, 0, msg.size, sig, 0)
+        return sig
     }
 
     fun ed25519Verify(pub: ByteArray, msg: ByteArray, sig: ByteArray): Boolean {
-        throw UnsupportedOperationException("Ed25519 verify: PIN 配对路径暂未启用")
+        if (pub.size != Ed25519.PUBLIC_KEY_SIZE || sig.size != Ed25519.SIGNATURE_SIZE) return false
+        return Ed25519.verify(sig, 0, pub, 0, msg, 0, msg.size)
     }
 
     // ---- SRP-6a 3072 / SHA-512 (HomeKit client) ----------------------------

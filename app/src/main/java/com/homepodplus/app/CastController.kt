@@ -140,6 +140,9 @@ data class DualConfig(
 @SuppressLint("StaticFieldLeak") // stores only applicationContext
 object CastController {
 
+    /** [id] 每次请求都不同，用于清空上一次的输入。 */
+    data class PinPrompt(val id: Long, val deviceName: String, val error: String?)
+
     data class UiState(
         val discovering: Boolean = false,
         val devices: List<AirplayDevice> = emptyList(),
@@ -155,6 +158,7 @@ object CastController {
         val volume: Float = 50f,
         val dualConfig: DualConfig = DualConfig(),
         val accessDeniedAlert: Boolean = false,
+        val pinPrompt: PinPrompt? = null,
         val currentDurationSeconds: Long = 0L,
         val lastDurationSeconds: Long = 0L
     )
@@ -474,6 +478,32 @@ object CastController {
                 ?.putLong(KEY_LAST_DURATION, durationSeconds)
                 ?.apply()
         }
+    }
+
+    private const val PIN_TIMEOUT_SECONDS = 120L
+    private val pinPromptIds = java.util.concurrent.atomic.AtomicLong()
+
+    @Volatile
+    private var pendingPin: java.util.concurrent.CompletableFuture<String?>? = null
+
+    /** 由会话线程调用，阻塞到用户提交、取消（返回 null）、超时或线程被中断。 */
+    fun requestPin(deviceName: String, error: String?): String? {
+        val future = java.util.concurrent.CompletableFuture<String?>()
+        val prompt = PinPrompt(pinPromptIds.incrementAndGet(), deviceName, error)
+        pendingPin = future
+        _state.update { it.copy(pinPrompt = prompt) }
+        try {
+            return future.get(PIN_TIMEOUT_SECONDS, java.util.concurrent.TimeUnit.SECONDS)
+        } catch (e: java.util.concurrent.TimeoutException) {
+            throw java.io.IOException("等待输入 PIN 超时")
+        } finally {
+            _state.update { if (it.pinPrompt?.id == prompt.id) it.copy(pinPrompt = null) else it }
+        }
+    }
+
+    /** [pin] 为 null 表示取消配对。 */
+    fun answerPin(pin: String?) {
+        pendingPin?.complete(pin)
     }
 
     fun triggerAccessDeniedAlert() {

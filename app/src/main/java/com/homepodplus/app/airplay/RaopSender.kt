@@ -30,6 +30,7 @@ import android.os.SystemClock
  */
 class RaopSender(
     private val device: AirplayDevice,
+    private val credentialStore: HapCredentialStore,
     private val listener: Listener
 ) {
     val deviceName: String get() = device.name
@@ -39,11 +40,18 @@ class RaopSender(
         fun onLog(message: String)
         fun onStarted()
         fun onStopped(reason: String?)
+
+        /** 阻塞等待用户输入设备屏幕上的 PIN；用户取消时返回 null。 */
+        fun requestPin(error: String?): String?
     }
 
     enum class State { IDLE, CONNECTING, PAIRING, HANDSHAKE, STREAMING, STOPPING }
 
     companion object {
+        private const val CLIENT_NAME = "HomePod-Plus"
+        private const val MAX_PIN_ATTEMPTS = 3
+        // 多台设备同时需要 PIN 时逐台进行，避免用户看错屏幕
+        private val pinLock = java.util.concurrent.locks.ReentrantLock()
         private const val FRAMES_PER_PACKET = 352
         private const val RATE = 44100
         private const val CHANNELS = 2
@@ -170,6 +178,8 @@ class RaopSender(
     private val volumeLock = Any()
     private var encBytesReceived = 0L
     private var airplay2 = true
+    // 设备要求一次性配对时，AirPlay 1 必然被 403 拒绝，回退只会掩盖真实原因
+    private var ap1FallbackAllowed = true
     private var rtspSession = ""
     // ALAC 压缩统计
     private var alacBytes = 0L
@@ -425,6 +435,7 @@ class RaopSender(
             try {
                 runAp2()
             } catch (e: Exception) {
+                if (!running || !ap1FallbackAllowed) throw e
                 listener.onLog("AirPlay 2 会话建立失败: ${e.message}")
                 listener.onLog("回退到 AirPlay 1 模式...")
                 closeAll()
@@ -453,7 +464,14 @@ class RaopSender(
 
     private fun runAp2() {
         airplay2 = true
-        pairTransient()
+        ap1FallbackAllowed = true
+        try {
+            pairTransient()
+        } catch (e: PairingRequiredException) {
+            listener.onLog("${e.message}，改用一次性 PIN 配对")
+            ap1FallbackAllowed = false
+            pairWithCredentials()
+        }
         controlEncrypted = true
         setState(State.HANDSHAKE)
         listener.onLog("配对完成，开始 AirPlay 2 会话")
@@ -634,7 +652,7 @@ class RaopSender(
         // NTP/timing 回复也走发送队列，必须在 SETUP 前就把发送线程拉起来，
         // 否则握手期间的 timing 探测无人应答，SETUP 会超时。
         startTxThreads()
-        listener.onLog("TCP 已连接，开始瞬时配对")
+        listener.onLog("TCP 已连接")
         val sockLocal = s.localAddress.hostAddress ?: "?"
         val picked = pickLocalIp()
         preferredLocalIp = picked ?: sockLocal
@@ -652,6 +670,7 @@ class RaopSender(
             )
         )
         var resp = httpPost("/pair-setup", "application/octet-stream", m1)
+        if (resp.code == 470) throw PairingRequiredException("设备不接受瞬时配对 (HTTP 470)")
         checkCode(resp, "/pair-setup M1")
         val m2 = Tlv8.decode(resp.body)
         if (m2.containsKey(Tlv8.ERROR)) throw IOException("配对被设备拒绝 (error=${m2[Tlv8.ERROR]?.firstOrNull()})")
@@ -676,7 +695,71 @@ class RaopSender(
         val serverProof = m4[Tlv8.PROOF] ?: throw IOException("配对响应缺少服务端证明 M2")
         if (!srp.verifyServerProof(serverProof)) throw IOException("服务端 SRP 证明校验失败")
 
-        val k = srp.sessionKey()
+        applySessionKeys(srp.sessionKey())
+        listener.onLog("瞬时配对成功 (M4)")
+    }
+
+    /** 优先使用已保存的凭据；没有或已失效时请用户输入 PIN 重新配对。 */
+    private fun pairWithCredentials() {
+        if (!credentialStore.isEmpty()) {
+            reconnectForPairing()
+            try {
+                applySessionKeys(hapPairing().verify(credentialStore::find))
+                listener.onLog("已使用保存的配对凭据连接")
+                return
+            } catch (e: PairingRejectedException) {
+                listener.onLog("已保存的凭据不可用: ${e.message}")
+            }
+        }
+        pinLock.lockInterruptibly()
+        val credentials = try {
+            pairWithPin()
+        } finally {
+            pinLock.unlock()
+        }
+        listener.onLog("PIN 配对成功")
+        try {
+            credentialStore.save(credentials)
+        } catch (e: Exception) {
+            listener.onLog("配对凭据保存失败，下次需重新输入 PIN: ${e.message}")
+        }
+        reconnectForPairing()
+        applySessionKeys(hapPairing().verify { credentials })
+        listener.onLog("配对凭据校验成功")
+    }
+
+    private fun pairWithPin(): HapCredentials {
+        var error: String? = null
+        repeat(MAX_PIN_ATTEMPTS) {
+            reconnectForPairing()
+            val pairing = hapPairing()
+            pairing.startSetup()
+            listener.onLog("请输入设备屏幕上显示的 PIN")
+            val pin = listener.requestPin(error) ?: throw IOException("已取消 PIN 配对")
+            try {
+                return pairing.finishSetup(pin, CLIENT_NAME)
+            } catch (e: PairingRejectedException) {
+                if (!e.wrongPin) throw e
+                listener.onLog("PIN 未被接受: ${e.message}")
+                error = "PIN 不正确，请输入屏幕上最新显示的 PIN"
+            }
+        }
+        throw IOException("PIN 多次未被接受，请稍后重试")
+    }
+
+    private fun reconnectForPairing() {
+        closeAll()
+        if (!running) throw IOException("会话已停止")
+        connectRtsp()
+    }
+
+    private fun hapPairing() = HapPairing { uri, body ->
+        listener.onLog("POST $uri")
+        val resp = httpPost(uri, "application/octet-stream", body, hkp = 3, clientName = CLIENT_NAME)
+        HapPairing.Reply(resp.code, resp.body)
+    }
+
+    private fun applySessionKeys(k: ByteArray) {
         controlOut = hkdfSha512("Control-Salt", "Control-Write-Encryption-Key", k, 32)
         controlIn = hkdfSha512("Control-Salt", "Control-Read-Encryption-Key", k, 32)
         eventIn = hkdfSha512("Events-Salt", "Events-Write-Encryption-Key", k, 32)
@@ -684,7 +767,6 @@ class RaopSender(
         audioKey = if (k.size > 32) k.copyOfRange(0, 32) else k
         audioNonce = 0
         encryptAudio = true
-        listener.onLog("瞬时配对成功 (M4)")
     }
 
     private fun ap2GetInfo() {
@@ -951,18 +1033,24 @@ class RaopSender(
         return sb.toString().toByteArray(Charsets.US_ASCII) + body
     }
 
-    private fun httpPost(uri: String, contentType: String?, body: ByteArray): ControlResponse {
+    private fun httpPost(
+        uri: String,
+        contentType: String?,
+        body: ByteArray,
+        hkp: Int = 4,
+        clientName: String = "AirBridge"
+    ): ControlResponse {
         val sb = StringBuilder()
         sb.append("POST $uri HTTP/1.1\r\n")
         lastCseq = cseq++
         sb.append("CSeq: $lastCseq\r\n")
         sb.append("User-Agent: AirPlay/550.10\r\n")
         sb.append("Connection: keep-alive\r\n")
-        sb.append("X-Apple-HKP: 4\r\n")
+        sb.append("X-Apple-HKP: $hkp\r\n")
         sb.append("DACP-ID: $dacpId\r\n")
         sb.append("Active-Remote: $activeRemote\r\n")
         sb.append("Client-Instance: $dacpId\r\n")
-        sb.append("X-Apple-Client-Name: AirBridge\r\n")
+        sb.append("X-Apple-Client-Name: $clientName\r\n")
         if (contentType != null) sb.append("Content-Type: $contentType\r\n")
         sb.append("Content-Length: ${body.size}\r\n\r\n")
         writeControl(sb.toString().toByteArray(Charsets.US_ASCII) + body)

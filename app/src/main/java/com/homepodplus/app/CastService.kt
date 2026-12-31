@@ -369,7 +369,13 @@ class CastService : Service() {
     private fun createSender(device: AirplayDevice, index: Int, gen: Int): RaopSender {
         return RaopSender(
             device,
+            KeystoreCredentialStore(this),
             object : RaopSender.Listener {
+                override fun requestPin(error: String?): String? {
+                    CastController.setStatus("等待输入 [${device.name}] 的 PIN...")
+                    return CastController.requestPin(device.name, error)
+                }
+
                 override fun onState(state: RaopSender.State) {
                     if (gen != sessionGeneration) return
                     when (state) {

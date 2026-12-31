@@ -116,6 +116,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import com.homepodplus.app.airplay.AirplayDevice
 import com.homepodplus.app.airplay.RaopSender.LatencyMode
@@ -428,6 +429,8 @@ private fun AppScaffold(
                 }
             }
 
+            ui.pinPrompt?.let { PinDialog(it) }
+
             // 权限拒绝提示弹窗
             if (ui.accessDeniedAlert) {
                 val view = LocalView.current
@@ -470,6 +473,60 @@ private fun AppScaffold(
             }
         }
     }
+}
+
+/** 首次连接 HomeView、Apple TV 等带屏设备时输入屏幕上的 PIN。 */
+@Composable
+private fun PinDialog(prompt: CastController.PinPrompt) {
+    val view = LocalView.current
+    var pin by remember(prompt.id) { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = { CastController.answerPin(null) },
+        // 点到弹窗外不应中断配对
+        properties = DialogProperties(dismissOnClickOutside = false),
+        title = {
+            Text("输入 PIN", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = BaseTheme.TextPrimary)
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "请输入「${prompt.deviceName}」屏幕上显示的 PIN。配对成功后无需再次输入。",
+                    fontSize = 14.sp,
+                    color = BaseTheme.TextPrimary,
+                    lineHeight = 22.sp
+                )
+                OutlinedTextField(
+                    value = pin,
+                    onValueChange = { v -> pin = v.filter { it in '0'..'9' }.take(8) },
+                    singleLine = true,
+                    isError = prompt.error != null,
+                    supportingText = prompt.error?.let { msg -> { Text(msg) } },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = pin.length >= 4,
+                onClick = {
+                    AppHaptics.confirm(view)
+                    CastController.answerPin(pin)
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = BaseTheme.Primary),
+                shape = BaseTheme.RadiusPill
+            ) {
+                Text("配对", color = Color.White)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { CastController.answerPin(null) }) {
+                Text("取消", color = BaseTheme.TextPrimary)
+            }
+        },
+        shape = BaseTheme.RadiusLg,
+        containerColor = BaseTheme.Surface
+    )
 }
 
 // ==========================================
