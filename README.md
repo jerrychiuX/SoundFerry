@@ -41,7 +41,7 @@
 需要 JDK 17 和 Android SDK 37。
 
 ```bash
-git clone https://github.com/jerryqzc/SoundFerry.git
+git clone https://github.com/jerrychiuX/SoundFerry.git
 cd SoundFerry
 ./gradlew assembleRelease
 ```

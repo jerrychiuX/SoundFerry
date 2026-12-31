@@ -10,13 +10,13 @@ android {
 
     defaultConfig {
         // 代码包名保留原项目的，便于合并上游；安装包名独立，可与原版共存
-        applicationId "io.github.jerryqzc.soundferry"
+        applicationId "io.github.jerrychiux.soundferry"
         minSdk 29
         targetSdk 36
         versionCode 300
         versionName "3.0.0"
         // 自动更新的来源仓库
-        buildConfigField "String", "UPDATE_REPO", "\"jerryqzc/SoundFerry\""
+        buildConfigField "String", "UPDATE_REPO", "\"jerrychiuX/SoundFerry\""
     }
 
     def keystorePropsFile = rootProject.file("keystore.properties")

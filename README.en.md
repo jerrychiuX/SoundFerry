@@ -41,7 +41,7 @@ Requires Android 10 or later. No root needed.
 You need JDK 17 and Android SDK 37.
 
 ```bash
-git clone https://github.com/jerryqzc/SoundFerry.git
+git clone https://github.com/jerrychiuX/SoundFerry.git
 cd SoundFerry
 ./gradlew assembleRelease
 ```
