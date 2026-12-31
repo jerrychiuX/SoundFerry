@@ -3,6 +3,7 @@ package com.homepodplus.app
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Color
 import android.media.projection.MediaProjectionConfig
 import android.media.projection.MediaProjectionManager
@@ -59,7 +60,7 @@ class MainActivity : ComponentActivity() {
         CastController.startDiscovery(applicationContext)
         if (savedInstanceState == null) UpdateManager.autoCheck(applicationContext)
 
-        // 重建（旋转、切换主题）时不能再次弹出投送授权
+        // 重建（如旋转）时不能再次弹出投送授权
         if (savedInstanceState == null) handleAutoStart(intent)
 
         setContent {
@@ -78,6 +79,12 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    /** 深浅色变化时不重建界面，避免闪屏；Compose 会自行更新，这里只需更新窗口背景。 */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        window.setBackgroundDrawableResource(R.color.window_background)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {

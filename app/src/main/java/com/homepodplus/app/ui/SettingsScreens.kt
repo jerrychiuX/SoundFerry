@@ -144,12 +144,16 @@ private fun MainPage(ui: CastController.UiState, onNavigate: (SettingsPage) -> U
                 ChoiceGroup(
                     options = listOf(ThemeMode.SYSTEM to stringResource(R.string.theme_system), ThemeMode.LIGHT to stringResource(R.string.theme_light), ThemeMode.DARK to stringResource(R.string.theme_dark)),
                     selected = settings.themeMode,
-                    onSelect = { AppSettings.setThemeMode(context, it) }
+                    onSelect = { mode ->
+                        // 跟随系统时，要等系统通知后才知道是深色还是浅色
+                        val settle = if (mode == ThemeMode.SYSTEM) 200L else 50L
+                        if (mode != settings.themeMode) crossfadeTheme(context, settle) { AppSettings.setThemeMode(context, mode) }
+                    }
                 )
             })
             if (supportsDynamicColor) {
                 add(switchRow(stringResource(R.string.dynamic_color), checked = settings.dynamicColor) {
-                    AppSettings.setDynamicColor(context, it)
+                    crossfadeTheme(context) { AppSettings.setDynamicColor(context, it) }
                 })
             }
             if (Build.VERSION.SDK_INT >= 33) {
