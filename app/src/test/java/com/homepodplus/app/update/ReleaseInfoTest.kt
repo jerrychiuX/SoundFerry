@@ -44,4 +44,14 @@ class ReleaseInfoTest {
         assertFalse(isNewerVersion("2.3", "2.3.0-pin"))
         assertFalse(isNewerVersion("2.9", "3.0.0"))
     }
+
+    @Test
+    fun picksNotesByLanguage() {
+        val notes = "## 中文\r\n\r\n**你好**\r\n- 一\r\n\r\n## English\r\n\r\nHello\r\n- One"
+        assertEquals("你好\n- 一", notesFor(notes, "zh"))
+        assertEquals("Hello\n- One", notesFor(notes, "en"))
+        assertEquals("Hello\n- One", notesFor(notes, "fr"))
+        assertEquals("只有一种", notesFor("只有一种", "en"))
+        assertEquals("你好", notesFor("## 中文\n你好", "en"))
+    }
 }

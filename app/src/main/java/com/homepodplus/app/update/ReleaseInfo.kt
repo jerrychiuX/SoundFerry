@@ -44,3 +44,21 @@ fun isNewerVersion(candidate: String, current: String): Boolean {
     }
     return false
 }
+
+private val NOTES_HEADING = Regex("^#+\\s*(中文|简体中文|English)\\s*$", RegexOption.IGNORE_CASE)
+
+/**
+ * 发布说明用「## 中文」和「## English」分段时，只取 [language] 对应的一段；
+ * 其他语言取英文，没有分段则原样返回。
+ */
+fun notesFor(notes: String, language: String): String {
+    val sections = LinkedHashMap<String, StringBuilder>()
+    var current: StringBuilder? = null
+    for (line in notes.lines()) {
+        val heading = NOTES_HEADING.find(line.trim())?.groupValues?.get(1)
+        if (heading != null) current = sections.getOrPut(if (heading.equals("English", true)) "en" else "zh") { StringBuilder() }
+        else current?.appendLine(line)
+    }
+    val picked = sections[if (language == "zh") "zh" else "en"] ?: sections.values.firstOrNull()
+    return (picked?.toString()?.trim()?.ifEmpty { null } ?: notes).replace("**", "")
+}

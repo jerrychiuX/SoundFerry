@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontFamily
@@ -58,6 +59,7 @@ import com.homepodplus.app.VolumeOffsetMode
 import com.homepodplus.app.airplay.RaopSender.LatencyMode
 import com.homepodplus.app.update.ReleaseInfo
 import com.homepodplus.app.update.UpdateManager
+import com.homepodplus.app.update.notesFor
 
 enum class SettingsPage(@StringRes val title: Int) {
     MAIN(R.string.settings),
@@ -584,7 +586,7 @@ private fun UpdatePanel(state: UpdateManager.State, streaming: Boolean, open: (S
     if (info != null) {
         if (info.notes.isNotEmpty()) {
             Text(
-                info.notes,
+                notesFor(info.notes, LocalConfiguration.current.locales[0].language),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
