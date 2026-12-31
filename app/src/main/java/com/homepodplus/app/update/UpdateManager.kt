@@ -1,9 +1,11 @@
 package com.homepodplus.app.update
 
+import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.core.content.FileProvider
 import androidx.core.content.pm.PackageInfoCompat
@@ -11,22 +13,23 @@ import com.homepodplus.app.AppSettings
 import com.homepodplus.app.BuildConfig
 import com.homepodplus.app.CastController
 import com.homepodplus.app.R
+import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.DigestOutputStream
+import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
-import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
-import java.io.File
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
-import java.security.MessageDigest
 
 /** 从 GitHub Release 检查、下载并校验新版本；安装始终由用户在系统界面确认。 */
 object UpdateManager {
@@ -43,6 +46,7 @@ object UpdateManager {
     private const val PREFS = "update"
     private const val KEY_LAST_CHECK = "last_check_ms"
     private const val KEY_SKIPPED = "skipped_version"
+    private const val KEY_DOWNLOAD = "download_id"
     private const val CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000L
     private const val CHECK_TIMEOUT_MS = 20_000L
     private const val USER_AGENT = "Android-App-Updater"
@@ -102,7 +106,7 @@ object UpdateManager {
             dir.listFiles()?.forEach { it.delete() }
             val file = File(dir, "update.apk")
             try {
-                fetchApk(info, file) { p -> _state.value = State.Downloading(info, p) }
+                fetchApk(app, info, file) { p -> _state.value = State.Downloading(info, p) }
                 verify(app, file)
                 _state.value = State.Ready(info, file)
             } catch (e: CancellationException) {
@@ -155,33 +159,55 @@ object UpdateManager {
         }
     }
 
-    private suspend fun fetchApk(info: ReleaseInfo, file: File, onProgress: (Float) -> Unit) {
-        val conn = open(info.apkUrl)
-        val digest = MessageDigest.getInstance("SHA-256")
-        var done = 0L
+    /**
+     * 交给系统下载管理器：锁屏或切到后台后本进程的网络会被断开，系统下载不受影响，断网后也会续传。
+     * 下载位置在共享存储，其他应用可能改动，所以先复制到内部目录，再对复制的内容做校验。
+     */
+    private suspend fun fetchApk(context: Context, info: ReleaseInfo, file: File, onProgress: (Float) -> Unit) {
+        val manager = context.getSystemService(DownloadManager::class.java)
+        // 上次下载时应用被关闭的话，清掉遗留的任务
+        prefs(context).getLong(KEY_DOWNLOAD, -1L).takeIf { it >= 0 }?.let { manager.remove(it) }
+        val dir = context.getExternalFilesDir(null) ?: throw IOException("存储不可用")
+        val temp = File(dir, "update.apk").apply { delete() }
+        val id = manager.enqueue(
+            DownloadManager.Request(Uri.parse(info.apkUrl))
+                .setTitle("${context.getString(R.string.app_name)} ${info.version}")
+                .setDestinationUri(Uri.fromFile(temp))
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
+                .addRequestHeader("User-Agent", USER_AGENT)
+        )
+        prefs(context).edit().putLong(KEY_DOWNLOAD, id).apply()
         try {
-            if (conn.responseCode != 200) throw IOException("HTTP ${conn.responseCode}")
-            conn.inputStream.use { input ->
-                file.outputStream().use { output ->
-                    val buf = ByteArray(64 * 1024)
-                    while (true) {
-                        kotlin.coroutines.coroutineContext.ensureActive()
-                        val n = input.read(buf)
-                        if (n < 0) break
-                        output.write(buf, 0, n)
-                        digest.update(buf, 0, n)
-                        done += n
-                        if (info.apkSize > 0) onProgress((done.toFloat() / info.apkSize).coerceIn(0f, 1f))
-                    }
+            while (!isDownloaded(manager, id, info, onProgress)) delay(500)
+            val digest = MessageDigest.getInstance("SHA-256")
+            temp.inputStream().use { input ->
+                DigestOutputStream(file.outputStream(), digest).use { input.copyTo(it) }
+            }
+            if (info.apkSize > 0 && file.length() != info.apkSize) throw IOException("文件不完整 (${file.length()}/${info.apkSize})")
+            val actual = digest.digest().joinToString("") { "%02x".format(it) }
+            if (info.sha256 != null && actual != info.sha256) throw UntrustedApkException(R.string.apk_corrupt, "SHA-256 不一致")
+        } finally {
+            // 同时删除共享存储中的文件；取消下载也走这里
+            manager.remove(id)
+            prefs(context).edit().remove(KEY_DOWNLOAD).apply()
+        }
+    }
+
+    private fun isDownloaded(manager: DownloadManager, id: Long, info: ReleaseInfo, onProgress: (Float) -> Unit): Boolean =
+        manager.query(DownloadManager.Query().setFilterById(id)).use { c ->
+            // 用户可能在通知中取消了下载
+            if (c == null || !c.moveToFirst()) throw IOException("下载任务已被移除")
+            fun value(column: String) = c.getLong(c.getColumnIndexOrThrow(column))
+            when (value(DownloadManager.COLUMN_STATUS).toInt()) {
+                DownloadManager.STATUS_SUCCESSFUL -> true
+                DownloadManager.STATUS_FAILED -> throw IOException("系统下载失败 (${value(DownloadManager.COLUMN_REASON)})")
+                else -> {
+                    val done = value(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
+                    if (info.apkSize > 0) onProgress((done.toFloat() / info.apkSize).coerceIn(0f, 1f))
+                    false
                 }
             }
-        } finally {
-            conn.disconnect()
         }
-        if (info.apkSize > 0 && done != info.apkSize) throw IOException("文件不完整 ($done/${info.apkSize})")
-        val actual = digest.digest().joinToString("") { "%02x".format(it) }
-        if (info.sha256 != null && actual != info.sha256) throw UntrustedApkException(R.string.apk_corrupt, "SHA-256 不一致")
-    }
 
     /** 包名、版本和签名都必须与当前应用匹配，避免把用户带到必然失败或来源不明的安装。 */
     private fun verify(context: Context, file: File) {
