@@ -41,8 +41,8 @@
 需要 JDK 17 和 Android SDK 37。
 
 ```bash
-git clone https://github.com/jerryqzc/HomePod-Plus.git
-cd HomePod-Plus
+git clone https://github.com/jerryqzc/SoundFerry.git
+cd SoundFerry
 ./gradlew assembleRelease
 ```
 
