@@ -9,7 +9,8 @@ android {
     buildToolsVersion '37.0.0'
 
     defaultConfig {
-        applicationId "com.homepodplus.app"
+        // 代码包名保留原项目的，便于合并上游；安装包名独立，可与原版共存
+        applicationId "io.github.jerryqzc.soundferry"
         minSdk 29
         targetSdk 36
         versionCode 300

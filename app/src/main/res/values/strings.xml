@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">HomePod +</string>
-    <string name="tile_name">HomePod +</string>
+    <string name="app_name">SoundFerry</string>
+    <string name="tile_name">SoundFerry</string>
     <string name="channel_name">Casting</string>
 
     <!-- 通用 -->

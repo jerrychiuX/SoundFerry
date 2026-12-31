@@ -17,5 +17,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "HomePodPlus"
+rootProject.name = "SoundFerry"
 include ':app'

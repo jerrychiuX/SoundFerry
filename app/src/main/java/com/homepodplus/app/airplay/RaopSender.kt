@@ -48,7 +48,7 @@ class RaopSender(
     enum class State { IDLE, CONNECTING, PAIRING, HANDSHAKE, STREAMING, STOPPING }
 
     companion object {
-        private const val CLIENT_NAME = "HomePod-Plus"
+        private const val CLIENT_NAME = "SoundFerry"
         private const val MAX_PIN_ATTEMPTS = 3
         // 多台设备同时需要 PIN 时逐台进行，避免用户看错屏幕
         private val pinLock = java.util.concurrent.locks.ReentrantLock()
@@ -822,7 +822,7 @@ class RaopSender(
                     "groupContainsGroupLeader" to PValue.False,
                     "macAddress" to PValue.StrV(fakeMac),
                     "model" to PValue.StrV("iPhone14,3"),
-                    "name" to PValue.StrV("AirBridge"),
+                    "name" to PValue.StrV(CLIENT_NAME),
                     "osBuildVersion" to PValue.StrV("20F66"),
                     "osName" to PValue.StrV("iPhone OS"),
                     "osVersion" to PValue.StrV("16.5"),
@@ -1023,7 +1023,7 @@ class RaopSender(
         sb.append("DACP-ID: $dacpId\r\n")
         sb.append("Active-Remote: $activeRemote\r\n")
         sb.append("Client-Instance: $dacpId\r\n")
-        sb.append("X-Apple-Client-Name: AirBridge\r\n")
+        sb.append("X-Apple-Client-Name: $CLIENT_NAME\r\n")
         if (streamId) sb.append("X-Apple-StreamID: 1\r\n")
         if (hkp != null) sb.append("X-Apple-HKP: $hkp\r\n")
         for ((k, v) in extra) sb.append("$k: $v\r\n")
@@ -1038,7 +1038,7 @@ class RaopSender(
         contentType: String?,
         body: ByteArray,
         hkp: Int = 4,
-        clientName: String = "AirBridge"
+        clientName: String = CLIENT_NAME
     ): ControlResponse {
         val sb = StringBuilder()
         sb.append("POST $uri HTTP/1.1\r\n")

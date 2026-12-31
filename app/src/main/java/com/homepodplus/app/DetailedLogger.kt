@@ -323,7 +323,7 @@ object DetailedLogger {
             exportDir.listFiles()?.forEach { if (it.name.endsWith(".zip")) it.delete() }
 
             val sdf = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault())
-            val zipName = "HomePodPlus_Logs_${sdf.format(Date())}.zip"
+            val zipName = "SoundFerry_Logs_${sdf.format(Date())}.zip"
             val zipFile = File(exportDir, zipName)
 
             ZipOutputStream(FileOutputStream(zipFile)).use { zos ->
@@ -397,7 +397,7 @@ object DetailedLogger {
 
         val sb = StringBuilder()
         sb.appendLine("================================================================================")
-        sb.appendLine("HomePod + 详细诊断日志 (Detailed Diagnostic Log Session)")
+        sb.appendLine("SoundFerry 详细诊断日志 (Detailed Diagnostic Log Session)")
         sb.appendLine("================================================================================")
         sb.appendLine("应用版本 (App Version)      : v2.2.0 (versionCode 220)")
         sb.appendLine("记录开始时间 (Start Time)   : ${sdf.format(Date(startTimeMs))}")
@@ -451,7 +451,7 @@ object DetailedLogger {
         val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
         val sb = StringBuilder()
         sb.appendLine("================================================================================")
-        sb.appendLine("HomePod + 详细诊断日志汇总包 (Export Summary)")
+        sb.appendLine("SoundFerry 详细诊断日志汇总包 (Export Summary)")
         sb.appendLine("================================================================================")
         sb.appendLine("导出时间 (Export Time)   : ${sdf.format(Date())}")
         sb.appendLine("应用版本 (App Version)   : v2.2.0 (versionCode 220)")
