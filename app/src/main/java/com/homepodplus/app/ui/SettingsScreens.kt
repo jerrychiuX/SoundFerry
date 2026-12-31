@@ -541,6 +541,7 @@ private val CREDITS = listOf(
     ),
     R.string.credits_libraries to listOf(
         Credit("AndroidX · Jetpack Compose", R.string.credit_androidx, "https://github.com/androidx/androidx"),
+        Credit("Material Symbols", R.string.credit_androidx, "https://github.com/google/material-design-icons"),
         Credit("Bouncy Castle", R.string.credit_bouncycastle, "https://github.com/bcgit/bc-java")
     )
 )

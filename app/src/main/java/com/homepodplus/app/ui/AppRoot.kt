@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -13,8 +12,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.ShortNavigationBar
-import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -30,23 +27,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import com.homepodplus.app.AppHaptics
 import com.homepodplus.app.CastController
 import com.homepodplus.app.DetailedLogger
 import com.homepodplus.app.R
 import com.homepodplus.app.update.UpdateManager
 
-// 这两个图标的 viewport 是 256，需要显式尺寸
-private val NavIcon = Modifier.size(24.dp)
-
 @Composable
 fun AppRoot(onStartCast: () -> Unit) {
     val context = LocalContext.current
-    val view = LocalView.current
     val ui by CastController.state.collectAsState()
     val updateState by UpdateManager.state.collectAsState()
     val skipped by UpdateManager.skipped.collectAsState()
@@ -109,26 +99,7 @@ fun AppRoot(onStartCast: () -> Unit) {
             }
         },
         bottomBar = {
-            ShortNavigationBar {
-                ShortNavigationBarItem(
-                    selected = !inSettings,
-                    onClick = {
-                        AppHaptics.tick(view)
-                        page = null
-                    },
-                    icon = { Icon(painterResource(R.drawable.ic_cast_tab), null, NavIcon) },
-                    label = { Text(stringResource(R.string.tab_cast)) }
-                )
-                ShortNavigationBarItem(
-                    selected = inSettings,
-                    onClick = {
-                        AppHaptics.tick(view)
-                        page = SettingsPage.MAIN
-                    },
-                    icon = { Icon(painterResource(R.drawable.ic_gear_tab), null, NavIcon) },
-                    label = { Text(stringResource(R.string.settings)) }
-                )
-            }
+            AppNavBar(inSettings, onCast = { page = null }, onSettings = { page = SettingsPage.MAIN })
         }
     ) { padding ->
         val content = Modifier
