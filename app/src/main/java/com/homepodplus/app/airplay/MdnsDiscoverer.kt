@@ -27,6 +27,11 @@ data class AirplayDevice(
         get() = sf != null && (sf and 0x4L) != 0L
 }
 
+private val MAC_PREFIX = Regex("^[0-9A-Fa-f]{12}@")
+
+/** _raop._tcp 的实例名形如 "7E53F9228346@客厅"，去掉前面的 MAC。 */
+fun displayName(serviceName: String): String = serviceName.replaceFirst(MAC_PREFIX, "")
+
 /**
  * Raw mDNS browser for _airplay._tcp and _raop._tcp.
  * Tries the classic multicast socket on 5353 first; if that port is taken it
@@ -104,7 +109,7 @@ class MdnsDiscoverer(
                     override fun onServiceLost(serviceInfo: NsdServiceInfo) {
                         val before = devices.size
                         devices.entries.removeAll { e ->
-                            e.value.name == serviceInfo.serviceName && e.value.type == serviceInfo.serviceType
+                            e.value.name == displayName(serviceInfo.serviceName) && e.value.type == serviceInfo.serviceType
                         }
                         if (devices.size != before) {
                             listener(devices.values.toList())
@@ -169,7 +174,7 @@ class MdnsDiscoverer(
                         val model = txt["model"] ?: txt["am"]
                         val sf = txt["sf"]?.toLongOrNull(16)
                         val dev = AirplayDevice(
-                            name = serviceInfo.serviceName,
+                            name = displayName(serviceInfo.serviceName),
                             host = host,
                             port = serviceInfo.port,
                             model = model,

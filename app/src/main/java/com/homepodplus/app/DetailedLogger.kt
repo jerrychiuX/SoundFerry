@@ -359,7 +359,7 @@ object DetailedLogger {
     fun shareZip(context: Context) {
         val zipFile = exportZip(context)
         if (zipFile == null || !zipFile.exists() || zipFile.length() == 0L) {
-            Toast.makeText(context, "暂无保存的详细日志可供导出", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.export_none), Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -373,18 +373,17 @@ object DetailedLogger {
             val shareIntent = Intent(Intent.ACTION_SEND).apply {
                 type = "application/zip"
                 putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_SUBJECT, "HomePod+ 详细诊断日志 (${zipFile.name})")
-                putExtra(Intent.EXTRA_TEXT, "这是 HomePod+ 应用导出的最近详细诊断日志包，包含系统环境、AirPlay时钟、RTP及底层日志。")
+                putExtra(Intent.EXTRA_SUBJECT, zipFile.name)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
 
-            val chooser = Intent.createChooser(shareIntent, "导出详细诊断日志 (ZIP)").apply {
+            val chooser = Intent.createChooser(shareIntent, context.getString(R.string.export_title)).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(chooser)
         } catch (e: Exception) {
             android.util.Log.e("DetailedLogger", "Failed to share zip", e)
-            Toast.makeText(context, "调起导出分享失败: ${e.message}", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, context.getString(R.string.export_failed), Toast.LENGTH_LONG).show()
         }
     }
 

@@ -199,6 +199,8 @@ Android 系统的 <code>AudioPlaybackCapture</code> 安全规范严格限制捕�
 
 **HomePod +** 的诞生离不开开源社区与先驱项目的技术铺垫与启发：
 
+- **原项目**：
+  - 本仓库修改自 [**HomePod-Plus**](https://github.com/M-Pennn/HomePod-Plus) (M-Pennn, Apache-2.0)。
 - **核心协议引擎与架构基础**：
   - 基于 clean-room AirPlay 2 发送协议引擎开源项目 [**AirBridge**](https://github.com/kerrybob46644-commits/AirBridge)，实现了自研免越狱的非逆向干净重现。
 - **双箱配对与立体声思路参考**：
@@ -208,10 +210,10 @@ Android 系统的 <code>AudioPlaybackCapture</code> 安全规范严格限制捕�
   - [pair_ap](https://github.com/ejurgensen/pair_ap) (MIT)：HomePod 瞬时认证与 SRP 算法流程；
   - [owntone-server](https://github.com/owntone/owntone-server)：多流音频传输行为参考；
   - [FFmpeg](https://github.com/FFmpeg/FFmpeg) (LGPL-2.1+)：`AlacCodec.kt` 的 ALAC 位流打包与 LPC 线性自适应预测编码算法参考；
-  - [Haze](https://github.com/chrisbanes/haze) (Chris Banes, Apache-2.0)：现代化 Jetpack Compose 实时动态毛玻璃模糊效果库。
+  - [pyatv](https://github.com/postlund/pyatv) (MIT)：配对与加密约定参考。
 
 ---
 
 ## 📜 开源许可证 (License)
 
-本项目遵循 [Apache License 2.0](LICENSE) 开源协议。
+本项目遵循 [Apache License 2.0](LICENSE) 开源协议；`AlacCodec.kt` 移植自 FFmpeg，沿用 LGPL-2.1+。

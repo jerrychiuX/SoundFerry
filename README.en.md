@@ -152,3 +152,13 @@ APK output located at: `app/build/outputs/apk/release/app-release.apk`.
 ## 📜 License
 
 Distributed under the [Apache License 2.0](LICENSE).
+
+---
+
+## Credits
+
+- [HomePod-Plus](https://github.com/M-Pennn/HomePod-Plus) (M-Pennn, Apache-2.0): this repository is a modified version of it
+- [AirBridge](https://github.com/kerrybob46644-commits/AirBridge) (Apache-2.0): the casting engine
+- [home-pod-link](https://gitee.com/hello_unibody/home-pod-link) (hello_unibody): ideas for dual speakers, channel split and linked volume
+- [airplay2-sender-cpp](https://github.com/akustikrausch/airplay2-sender-cpp) (Apache-2.0), [pair_ap](https://github.com/ejurgensen/pair_ap) (MIT), [pyatv](https://github.com/postlund/pyatv) (MIT), [owntone-server](https://github.com/owntone/owntone-server) (GPL-2.0): protocol references
+- [FFmpeg](https://github.com/FFmpeg/FFmpeg) (LGPL-2.1+): `AlacCodec.kt` is ported from its ALAC encoder and stays under LGPL-2.1+

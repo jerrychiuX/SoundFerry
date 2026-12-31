@@ -1,7 +1,239 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">HomePod +</string>
-    <string name="channel_name">HomePod + 投送服务</string>
-    <string name="notif_title">HomePod + 正在投送</string>
     <string name="tile_name">HomePod +</string>
+    <string name="channel_name">Casting</string>
+
+    <!-- 通用 -->
+    <string name="cancel">Cancel</string>
+    <string name="save">Save</string>
+    <string name="back">Back</string>
+    <string name="list_separator">", "</string>
+    <string name="ms_value">%1$d ms</string>
+
+    <!-- 导航与页面 -->
+    <string name="tab_cast">Cast</string>
+    <string name="settings">Settings</string>
+    <string name="page_speakers">Speakers</string>
+    <string name="page_playback">Playback</string>
+    <string name="page_advanced">Advanced</string>
+    <string name="page_diagnostics">Diagnostics</string>
+    <string name="page_about">About and updates</string>
+    <string name="page_credits">Acknowledgements</string>
+
+    <!-- 投送页 -->
+    <string name="no_speaker_title">No speaker selected</string>
+    <string name="no_speaker_hint">Choose a speaker to get started</string>
+    <string name="status_casting">Casting</string>
+    <string name="status_idle">Not casting</string>
+    <string name="status_wait_pin">Waiting for the PIN</string>
+    <string name="status_connecting">Connecting</string>
+    <string name="status_ready">Ready</string>
+    <string name="switch_speaker">Switch speaker</string>
+    <string name="choose_speaker">Choose speaker</string>
+    <string name="start_cast">Start casting</string>
+    <string name="stop_cast">Stop casting</string>
+    <string name="cancel_connect">Cancel connection</string>
+    <string name="volume">Volume</string>
+    <string name="dismiss_notice">Dismiss</string>
+    <string name="rechoose_speaker">Choose speaker again</string>
+    <string name="new_version">New version %1$s</string>
+    <string name="view">View</string>
+    <string name="skip_version">Skip this version</string>
+    <string name="recording_banner">Recording %1$s, tap to stop</string>
+    <string name="access_denied_title">The speaker refused the connection</string>
+    <string name="access_denied_steps">In the Home app on your iPhone, tap More (top right) → Home Settings → Speakers &amp; TV, allow access for anyone on the same network, and turn off the password.</string>
+    <string name="got_it">Got it</string>
+
+    <!-- PIN 与音箱选择 -->
+    <string name="pin_title">Enter PIN</string>
+    <string name="pin_label">PIN</string>
+    <string name="pin_message">Enter the PIN shown on “%1$s”. You only need to do this once.</string>
+    <string name="pin_wrong">Incorrect PIN. Enter the latest one shown on the screen.</string>
+    <string name="pair">Pair</string>
+    <string name="rescan">Rescan</string>
+    <string name="picker_hint">Choose up to %1$d. The first one is the main speaker.</string>
+    <string name="speaker_offline">Not found · %1$s</string>
+    <string name="speaker_main">Main · %1$s</string>
+    <string name="searching">Looking for speakers</string>
+    <string name="searching_hint">Connect your phone and speaker to the same Wi-Fi network, and allow this app to access nearby devices.</string>
+    <string name="enter_ip">Enter IP address</string>
+    <string name="use_one">Use speaker</string>
+    <string name="use_many">Use %1$d speakers</string>
+    <string name="add_manually">Add speaker manually</string>
+    <string name="edit_speaker">Edit speaker</string>
+    <string name="field_name">Name</string>
+    <string name="field_ip">IP address</string>
+    <string name="field_port">Port</string>
+
+    <!-- 设置首页 -->
+    <string name="not_selected">None selected</string>
+    <string name="playback_summary">Latency: %1$s, volume keys, notification</string>
+    <string name="advanced_summary">Weak Wi-Fi, scheduled reconnect</string>
+    <string name="appearance">Appearance</string>
+    <string name="theme">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="dynamic_color">Use wallpaper colors</string>
+    <string name="language">Language</string>
+    <string name="language_hint">Choose in system settings</string>
+    <string name="support">Support</string>
+    <string name="diagnostics_summary">Network latency, logs</string>
+    <string name="update_available">Version %1$s is available</string>
+    <string name="update_downloaded">New version downloaded</string>
+    <string name="version">Version %1$s</string>
+
+    <!-- 音箱页 -->
+    <string name="change_speakers">Change or add speakers</string>
+    <string name="volume_link">Linked volume</string>
+    <string name="link_fixed">Fixed gap</string>
+    <string name="link_ratio">Proportional</string>
+    <string name="link_fixed_hint">Other speakers stay a fixed amount below the main speaker</string>
+    <string name="link_ratio_hint">Other speakers follow the main speaker proportionally</string>
+    <string name="channel_stereo">Stereo</string>
+    <string name="channel_left">Left</string>
+    <string name="channel_right">Right</string>
+    <string name="relative_volume">Volume relative to main speaker</string>
+    <string name="volume_same">Same</string>
+    <string name="volume_lower">%1$d lower</string>
+
+    <!-- 播放页 -->
+    <string name="latency">Latency</string>
+    <string name="latency_safe">Most stable</string>
+    <string name="latency_stable">Standard</string>
+    <string name="latency_low">Low latency</string>
+    <string name="latency_custom">Fastest</string>
+    <string name="delay_safe">2 s</string>
+    <string name="delay_stable">1.5 s</string>
+    <string name="delay_low">0.25 s</string>
+    <string name="hint_safe">For weak Wi-Fi</string>
+    <string name="hint_stable">Good for music</string>
+    <string name="hint_low">Good for video, needs strong Wi-Fi</string>
+    <string name="hint_custom">Adjustable, may crackle occasionally</string>
+    <string name="fast_mode">Fastest mode</string>
+    <string name="target_latency">Target latency</string>
+    <string name="target_latency_hint">Raise it if you hear crackling</string>
+    <string name="measure_link">Find the lowest latency for your network</string>
+    <string name="volume_keys">Use phone volume keys</string>
+    <string name="volume_keys_hint" formatted="false">Each press changes the speaker by 10% while casting</string>
+    <string name="tile_volume">Volume when started from Quick Settings</string>
+    <string name="notification">Notification</string>
+    <string name="notif_volume">Volume controls in notification</string>
+    <string name="notif_volume_hint">Shows the current volume and buttons while casting</string>
+
+    <!-- 高级页 -->
+    <string name="weak_network">Weak Wi-Fi</string>
+    <string name="redundancy">Send audio packets twice</string>
+    <string name="redundancy_hint">Reduces crackling far from the router, uses more Wi-Fi</string>
+    <string name="lossless">Lossless compression</string>
+    <string name="lossless_hint">Smaller audio packets, same quality</string>
+    <string name="long_playback">Long sessions</string>
+    <string name="scheduled_reconnect">Scheduled reconnect</string>
+    <string name="scheduled_reconnect_hint">Turn on if sound distorts after hours of playback. Audio pauses briefly each time.</string>
+    <string name="reconnect_every">Reconnect every %1$d minutes</string>
+    <string name="test">Test</string>
+    <string name="tone_stop">Stop test tone</string>
+    <string name="tone_play">Play test tone</string>
+    <string name="tone_hint">Sends a 440 Hz tone to the speaker</string>
+    <string name="tone_unavailable">Available while casting</string>
+
+    <!-- 诊断页 -->
+    <string name="network_latency">Network latency</string>
+    <string name="measure_stop">Stop measuring</string>
+    <string name="measure_start">Measure latency to “%1$s”</string>
+    <string name="choose_first">Choose a speaker first</string>
+    <string name="result_lower">Lower latency</string>
+    <string name="result_recommended">Recommended</string>
+    <string name="result_stable">More stable</string>
+    <string name="result_lower_hint">Enough for about half of samples. Tap to use in Fastest mode.</string>
+    <string name="result_recommended_hint" formatted="false">Enough for about 90% of samples. Tap to use in Fastest mode.</string>
+    <string name="result_stable_hint">Enough for nearly all samples. Tap to use in Fastest mode.</string>
+    <string name="fast_mode_set">Fastest mode set to %1$d ms</string>
+    <string name="chart_empty_desc">Latency chart, no data yet</string>
+    <string name="chart_desc">Latency chart, currently recommending %1$d ms</string>
+    <string name="chart_collecting">Collecting data</string>
+    <string name="chart_empty">The chart appears after measuring</string>
+    <string name="detailed_log">Detailed recording</string>
+    <string name="recording_left">Recording, %1$s left</string>
+    <string name="recording_intro">If something goes wrong, start recording and reproduce it</string>
+    <string name="recording_note">Up to 10 minutes, the last 3 are kept. Recordings include device names, local IP addresses and system logs, so check before sharing.</string>
+    <string name="recording_stop">Stop recording</string>
+    <string name="recording_start">Start recording</string>
+    <string name="export_logs">Export (%1$d)</string>
+    <string name="export_none">No recordings to export</string>
+    <string name="export_title">Export recordings</string>
+    <string name="export_failed">Couldn’t open the share sheet</string>
+    <string name="run_log">Log</string>
+    <string name="log_empty">Nothing logged yet</string>
+    <string name="log_copied">Log copied</string>
+    <string name="copy">Copy</string>
+    <string name="clear">Clear</string>
+
+    <!-- 关于页 -->
+    <string name="updates">Updates</string>
+    <string name="auto_update">Check for updates automatically</string>
+    <string name="auto_update_hint">Asks GitHub at most once a day</string>
+    <string name="about">About</string>
+    <string name="source_code">Source code</string>
+    <string name="credits_summary">Original authors and open source projects</string>
+    <string name="trademark">This app is not affiliated with Apple. HomePod and AirPlay are trademarks of Apple Inc.</string>
+    <string name="view_on_github">View on GitHub</string>
+    <string name="up_to_date">You’re up to date</string>
+    <string name="check_update">Check for updates</string>
+    <string name="checking_update">Checking for updates</string>
+    <string name="download_size">Download (%1$s MB)</string>
+    <string name="downloading">Downloading %1$d%%</string>
+    <string name="cancel_download">Cancel download</string>
+    <string name="install_stops_cast">Installing stops casting</string>
+    <string name="install">Install</string>
+    <string name="retry">Try again</string>
+    <string name="update_check_failed">Couldn’t reach GitHub. Check your connection and try again.</string>
+    <string name="update_download_failed">Download failed. Check your connection and try again.</string>
+    <string name="apk_corrupt">The download failed verification and was deleted</string>
+    <string name="apk_unreadable">The download isn’t a valid app package and was deleted</string>
+    <string name="apk_other_app">The download is a different app and was deleted</string>
+    <string name="apk_not_newer">The download isn’t newer than this version and was deleted</string>
+    <string name="apk_other_signer">The download has a different signature and was deleted</string>
+
+    <!-- 致谢页 -->
+    <string name="credits_based_on">Built on</string>
+    <string name="credits_inspired">Inspired by</string>
+    <string name="credits_protocol">Protocol and algorithm references</string>
+    <string name="credits_libraries">Libraries</string>
+    <string name="credit_homepod_plus">M-Pennn · Apache-2.0\nThis app is a modified version of it</string>
+    <string name="credit_airbridge">kerrybob46644-commits · Apache-2.0\nThe casting engine in HomePod-Plus comes from here</string>
+    <string name="credit_home_pod_link">hello_unibody\nIdeas for dual speakers, channel split and linked volume</string>
+    <string name="credit_airplay2_sender">akustikrausch · Apache-2.0\nAirPlay 2 wire format and clock setup</string>
+    <string name="credit_pair_ap">ejurgensen · MIT\nDevice authentication</string>
+    <string name="credit_pyatv">postlund · MIT\nPairing and encryption conventions</string>
+    <string name="credit_owntone">OwnTone · GPL-2.0\nAudio streaming behavior</string>
+    <string name="credit_ffmpeg">FFmpeg · LGPL-2.1+\nThe ALAC encoder is ported from here and stays under LGPL-2.1+</string>
+    <string name="credit_androidx">Google · Apache-2.0</string>
+    <string name="credit_bouncycastle">The Legion of the Bouncy Castle · MIT</string>
+    <string name="credits_license">This app is open source under Apache-2.0. Thank you to every author above.</string>
+
+    <!-- 错误说明 -->
+    <string name="err_denied_hint">In the Home app on your iPhone, let anyone on the same network access Speakers &amp; TV, and turn off the password</string>
+    <string name="err_pin_timeout">The PIN wasn’t entered in time</string>
+    <string name="err_pin_timeout_hint">Start casting again and enter the PIN within two minutes</string>
+    <string name="err_pin">The PIN wasn’t accepted</string>
+    <string name="err_pin_hint">Wait a few minutes, then try again with the PIN on the device screen</string>
+    <string name="err_attempts">Too many attempts</string>
+    <string name="err_attempts_hint">Wait a few minutes. If it still fails, restart the speaker.</string>
+    <string name="err_capture">Couldn’t capture phone audio</string>
+    <string name="err_capture_hint">Start casting again and allow sharing the entire screen</string>
+    <string name="err_unreachable">Couldn’t reach the speaker</string>
+    <string name="err_unreachable_hint">Check that both are on the same Wi-Fi network and the speaker is on. If its IP address changed, choose it again.</string>
+    <string name="err_closed">The speaker disconnected</string>
+    <string name="err_closed_hint">Another device may have taken over, or Wi-Fi dropped. You can start casting again.</string>
+    <string name="err_other">Casting stopped</string>
+    <string name="err_other_hint">You can start casting again. The cause is in the log under Settings → Diagnostics.</string>
+
+    <!-- 通知与快捷开关 -->
+    <string name="notif_connecting">Connecting</string>
+    <string name="notif_background">Casting in the background</string>
+    <string name="notif_volume_level">Volume %1$d%%</string>
+    <string name="stop">Stop</string>
+    <string name="tile_description">Audio casting</string>
 </resources>

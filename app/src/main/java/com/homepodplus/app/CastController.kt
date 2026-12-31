@@ -7,6 +7,7 @@ import android.util.Log
 import com.homepodplus.app.airplay.AirplayDevice
 import com.homepodplus.app.airplay.MdnsDiscoverer
 import com.homepodplus.app.airplay.RaopSender
+import com.homepodplus.app.airplay.displayName
 import com.homepodplus.app.airplay.RaopSender.LatencyMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -112,6 +113,22 @@ data class DualConfig(
     val speaker2Port: Int get() = speakers.getOrNull(1)?.port ?: 7000
     val offsetValue: Float get() = speakers.getOrNull(1)?.volumeOffset ?: 0f
 
+    val activeSpeakers: List<SpeakerItemConfig>
+        get() = speakers.take(deviceCount.coerceIn(1, MAX_SPEAKERS)).filter { it.host.isNotBlank() }
+
+    /** 按选择顺序投送到 [devices]，第一台为主音箱；已配置过的音箱保留声道与音量差。 */
+    fun withSelection(devices: List<SpeakerItemConfig>): DualConfig {
+        val chosen = devices.distinctBy { it.host to it.port }.take(MAX_SPEAKERS)
+        if (chosen.isEmpty()) return this
+        val known = speakers.associateBy { it.host to it.port }
+        val slots = chosen.mapIndexed { i, d ->
+            val merged = known[d.host to d.port] ?: d
+            if (i == 0) merged.copy(volumeOffset = 0f) else merged
+        }
+        val empty = (slots.size until MAX_SPEAKERS).map { SpeakerItemConfig(name = "设备 ${it + 1}") }
+        return copy(deviceCount = slots.size, speakers = slots + empty)
+    }
+
     val isConfigured: Boolean
         get() {
             val count = deviceCount.coerceIn(1, 4)
@@ -136,6 +153,8 @@ data class DualConfig(
     }
 }
 
+const val MAX_SPEAKERS = 4
+
 /** App-wide state shared between the UI and the casting service. */
 @SuppressLint("StaticFieldLeak") // stores only applicationContext
 object CastController {
@@ -147,6 +166,8 @@ object CastController {
         val discovering: Boolean = false,
         val devices: List<AirplayDevice> = emptyList(),
         val connecting: Boolean = false,
+        /** 所有音箱都已完成握手，声音真正开始送出。[streaming] 在握手期间就为 true。 */
+        val connected: Boolean = false,
         val streaming: Boolean = false,
         val testToneOn: Boolean = false,
         val latencyMode: LatencyMode = LatencyMode.STABLE,
@@ -159,6 +180,8 @@ object CastController {
         val dualConfig: DualConfig = DualConfig(),
         val accessDeniedAlert: Boolean = false,
         val pinPrompt: PinPrompt? = null,
+        val lastError: String? = null,
+        val targetNames: List<String> = emptyList(),
         val currentDurationSeconds: Long = 0L,
         val lastDurationSeconds: Long = 0L
     )
@@ -287,7 +310,7 @@ object CastController {
                 val chName = prefs.getString("spk_${i}_channel", SpeakerChannel.STEREO.name) ?: SpeakerChannel.STEREO.name
                 val channel = runCatching { SpeakerChannel.valueOf(chName) }.getOrDefault(SpeakerChannel.STEREO)
                 val offset = prefs.getFloat("spk_${i}_offset", 0f).coerceAtMost(0f)
-                speakers.add(SpeakerItemConfig(name, host, port, channel, offset))
+                speakers.add(SpeakerItemConfig(displayName(name), host, port, channel, offset))
             } else {
                 when (i) {
                     0 -> {
@@ -403,10 +426,13 @@ object CastController {
         addLog(if (on) "已开启压缩 ALAC（减小音频包）" else "已关闭压缩 ALAC（使用未压缩帧）")
     }
 
-    fun setConnecting(device: AirplayDevice) {
+    fun setConnecting(devices: List<AirplayDevice>) {
         _state.update {
             it.copy(
                 connecting = true,
+                connected = false,
+                lastError = null,
+                targetNames = devices.map { d -> d.name },
                 streaming = false,
                 status = "正在连接...",
                 volume = _state.value.volume
@@ -419,6 +445,14 @@ object CastController {
             _senders[i] = activeSenders.getOrNull(i)
         }
         _state.update { it.copy(connecting = false, streaming = true, status = "正在投送") }
+    }
+
+    fun setConnected(value: Boolean) {
+        _state.update { it.copy(connected = value) }
+    }
+
+    fun dismissError() {
+        _state.update { it.copy(lastError = null) }
     }
 
     fun setStreamingDual(s1: RaopSender?, s2: RaopSender?) {
@@ -458,6 +492,10 @@ object CastController {
                 connecting = false,
                 streaming = false,
                 status = reason ?: "未投送",
+                connected = false,
+                testToneOn = false,
+                // 清理流程会再以 null 调用一次，不能覆盖真正的失败原因
+                lastError = reason ?: it.lastError,
                 logs = it.logs + (reason?.let { r -> "已断开: $r" } ?: "已断开"),
                 currentDurationSeconds = 0L,
                 lastDurationSeconds = lastDur
@@ -574,6 +612,20 @@ object CastController {
         val spkSummary = config.speakers.take(config.deviceCount)
             .joinToString(" & ") { "${it.name}(${it.host}, ${it.channel.name}, ${it.volumeOffset.roundToInt()}%)" }
         addLog("已更新配置 (${config.deviceCount}台设备): $spkSummary · 联动模式: ${config.offsetMode.name}")
+    }
+
+    /** 修改配置并立即生效；投送中会同步各音箱音量。 */
+    fun editConfig(change: (DualConfig) -> DualConfig) {
+        val old = _state.value.dualConfig
+        val new = change(old)
+        if (new == old) return
+        updateDualConfig(new)
+        if (_state.value.streaming) setVolume(_state.value.volume)
+    }
+
+    /** 投送中切换到当前配置的音箱，沿用已授权的音频捕获。 */
+    fun retarget(context: Context) {
+        context.startService(Intent(context, CastService::class.java).setAction(CastService.ACTION_RETARGET))
     }
 
     fun setVolume(pct: Float) {

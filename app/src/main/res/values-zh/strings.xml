@@ -1,0 +1,239 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">HomePod +</string>
+    <string name="tile_name">HomePod +</string>
+    <string name="channel_name">投送服务</string>
+
+    <!-- 通用 -->
+    <string name="cancel">取消</string>
+    <string name="save">保存</string>
+    <string name="back">返回</string>
+    <string name="list_separator">、</string>
+    <string name="ms_value">%1$d 毫秒</string>
+
+    <!-- 导航与页面 -->
+    <string name="tab_cast">投送</string>
+    <string name="settings">设置</string>
+    <string name="page_speakers">音箱</string>
+    <string name="page_playback">播放</string>
+    <string name="page_advanced">高级</string>
+    <string name="page_diagnostics">诊断</string>
+    <string name="page_about">关于与更新</string>
+    <string name="page_credits">致谢</string>
+
+    <!-- 投送页 -->
+    <string name="no_speaker_title">还没有选择音箱</string>
+    <string name="no_speaker_hint">选好音箱就能开始</string>
+    <string name="status_casting">正在投送</string>
+    <string name="status_idle">未投送</string>
+    <string name="status_wait_pin">等待输入 PIN</string>
+    <string name="status_connecting">正在连接</string>
+    <string name="status_ready">准备就绪</string>
+    <string name="switch_speaker">切换音箱</string>
+    <string name="choose_speaker">选择音箱</string>
+    <string name="start_cast">开始投送</string>
+    <string name="stop_cast">停止投送</string>
+    <string name="cancel_connect">取消连接</string>
+    <string name="volume">音量</string>
+    <string name="dismiss_notice">关闭提示</string>
+    <string name="rechoose_speaker">重新选择音箱</string>
+    <string name="new_version">新版本 %1$s</string>
+    <string name="view">查看</string>
+    <string name="skip_version">忽略这个版本</string>
+    <string name="recording_banner">记录中 %1$s，点按结束</string>
+    <string name="access_denied_title">音箱拒绝了连接</string>
+    <string name="access_denied_steps">打开 iPhone 的「家庭」App，点右上角「更多」→「家庭设置」→「扬声器与电视」，允许同一网络上的任何人访问，并关闭密码。</string>
+    <string name="got_it">知道了</string>
+
+    <!-- PIN 与音箱选择 -->
+    <string name="pin_title">输入 PIN</string>
+    <string name="pin_label">PIN</string>
+    <string name="pin_message">请输入「%1$s」屏幕上显示的 PIN。配对成功后无需再次输入。</string>
+    <string name="pin_wrong">PIN 不正确，请输入屏幕上最新显示的 PIN</string>
+    <string name="pair">配对</string>
+    <string name="rescan">重新扫描</string>
+    <string name="picker_hint">可同时选 %1$d 台，先选的是主音箱</string>
+    <string name="speaker_offline">未发现 · %1$s</string>
+    <string name="speaker_main">主音箱 · %1$s</string>
+    <string name="searching">正在找音箱</string>
+    <string name="searching_hint">手机和音箱要连同一个 Wi-Fi，并允许本应用访问附近设备</string>
+    <string name="enter_ip">手动输入 IP</string>
+    <string name="use_one">使用这台</string>
+    <string name="use_many">使用这 %1$d 台</string>
+    <string name="add_manually">手动添加音箱</string>
+    <string name="edit_speaker">编辑音箱</string>
+    <string name="field_name">名称</string>
+    <string name="field_ip">IP 地址</string>
+    <string name="field_port">端口</string>
+
+    <!-- 设置首页 -->
+    <string name="not_selected">还没有选择</string>
+    <string name="playback_summary">延迟：%1$s，音量按键与通知</string>
+    <string name="advanced_summary">弱网优化、定时重连</string>
+    <string name="appearance">外观</string>
+    <string name="theme">主题</string>
+    <string name="theme_system">系统</string>
+    <string name="theme_light">浅色</string>
+    <string name="theme_dark">深色</string>
+    <string name="dynamic_color">跟随壁纸取色</string>
+    <string name="language">语言</string>
+    <string name="language_hint">在系统设置中选择</string>
+    <string name="support">支持</string>
+    <string name="diagnostics_summary">网络延迟、运行日志</string>
+    <string name="update_available">有新版本 %1$s</string>
+    <string name="update_downloaded">新版本已下载</string>
+    <string name="version">版本 %1$s</string>
+
+    <!-- 音箱页 -->
+    <string name="change_speakers">更换或添加音箱</string>
+    <string name="volume_link">音量联动</string>
+    <string name="link_fixed">固定差值</string>
+    <string name="link_ratio">按比例</string>
+    <string name="link_fixed_hint">其他音箱始终比主音箱低固定的音量</string>
+    <string name="link_ratio_hint">其他音箱按比例跟随主音箱</string>
+    <string name="channel_stereo">立体声</string>
+    <string name="channel_left">左声道</string>
+    <string name="channel_right">右声道</string>
+    <string name="relative_volume">相对主音箱的音量</string>
+    <string name="volume_same">相同</string>
+    <string name="volume_lower">低 %1$d</string>
+
+    <!-- 播放页 -->
+    <string name="latency">延迟</string>
+    <string name="latency_safe">最稳</string>
+    <string name="latency_stable">标准</string>
+    <string name="latency_low">低延迟</string>
+    <string name="latency_custom">极速</string>
+    <string name="delay_safe">2 秒</string>
+    <string name="delay_stable">1.5 秒</string>
+    <string name="delay_low">0.25 秒</string>
+    <string name="hint_safe">Wi-Fi 信号弱时使用</string>
+    <string name="hint_stable">适合听音乐</string>
+    <string name="hint_low">适合看视频，对 Wi-Fi 要求较高</string>
+    <string name="hint_custom">延迟可调，偶尔可能爆音</string>
+    <string name="fast_mode">极速模式</string>
+    <string name="target_latency">目标延迟</string>
+    <string name="target_latency_hint">出现爆音时调高一些</string>
+    <string name="measure_link">测一下网络适合多低的延迟</string>
+    <string name="volume_keys">用手机音量键调节音箱</string>
+    <string name="volume_keys_hint" formatted="false">投送时每按一次调整 10%</string>
+    <string name="tile_volume">从快捷开关启动时的音量</string>
+    <string name="notification">通知</string>
+    <string name="notif_volume">在通知栏控制音量</string>
+    <string name="notif_volume_hint">投送时显示当前音量和调节按钮</string>
+
+    <!-- 高级页 -->
+    <string name="weak_network">弱网优化</string>
+    <string name="redundancy">重复发送音频包</string>
+    <string name="redundancy_hint">离路由器远时减少爆音，会多占用一些 Wi-Fi</string>
+    <string name="lossless">无损压缩</string>
+    <string name="lossless_hint">减小音频包体积，音质不变</string>
+    <string name="long_playback">长时间播放</string>
+    <string name="scheduled_reconnect">定时重连</string>
+    <string name="scheduled_reconnect_hint">连续播放很久后出现破音时开启，重连时会短暂中断</string>
+    <string name="reconnect_every">每隔 %1$d 分钟重连</string>
+    <string name="test">测试</string>
+    <string name="tone_stop">停止测试音</string>
+    <string name="tone_play">播放测试音</string>
+    <string name="tone_hint">向音箱发送 440 Hz 提示音</string>
+    <string name="tone_unavailable">开始投送后可用</string>
+
+    <!-- 诊断页 -->
+    <string name="network_latency">网络延迟</string>
+    <string name="measure_stop">停止测量</string>
+    <string name="measure_start">测量到「%1$s」的延迟</string>
+    <string name="choose_first">先选择音箱</string>
+    <string name="result_lower">更低延迟</string>
+    <string name="result_recommended">推荐</string>
+    <string name="result_stable">更稳</string>
+    <string name="result_lower_hint">约一半的采样够用，点按后以极速模式使用</string>
+    <string name="result_recommended_hint">约九成的采样够用，点按后以极速模式使用</string>
+    <string name="result_stable_hint">几乎所有采样都够用，点按后以极速模式使用</string>
+    <string name="fast_mode_set">已设为极速 %1$d 毫秒</string>
+    <string name="chart_empty_desc">延迟曲线，暂无数据</string>
+    <string name="chart_desc">延迟曲线，当前推荐 %1$d 毫秒</string>
+    <string name="chart_collecting">正在收集数据</string>
+    <string name="chart_empty">测量后显示曲线</string>
+    <string name="detailed_log">详细记录</string>
+    <string name="recording_left">正在记录，剩余 %1$s</string>
+    <string name="recording_intro">遇到问题时，先开始记录再重现一次</string>
+    <string name="recording_note">最长 10 分钟，保留最近 3 次。内容包含设备名称、局域网 IP 和系统日志，分享前请留意。</string>
+    <string name="recording_stop">结束记录</string>
+    <string name="recording_start">开始记录</string>
+    <string name="export_logs">导出记录（%1$d）</string>
+    <string name="export_none">还没有可导出的记录</string>
+    <string name="export_title">导出详细记录</string>
+    <string name="export_failed">无法打开分享面板</string>
+    <string name="run_log">运行日志</string>
+    <string name="log_empty">暂无日志</string>
+    <string name="log_copied">日志已复制</string>
+    <string name="copy">复制</string>
+    <string name="clear">清空</string>
+
+    <!-- 关于页 -->
+    <string name="updates">更新</string>
+    <string name="auto_update">自动检查更新</string>
+    <string name="auto_update_hint">每天最多向 GitHub 查询一次</string>
+    <string name="about">关于</string>
+    <string name="source_code">源代码</string>
+    <string name="credits_summary">原作者与参考的开源项目</string>
+    <string name="trademark">本应用与 Apple 无关。HomePod 和 AirPlay 是 Apple Inc. 的商标。</string>
+    <string name="view_on_github">在 GitHub 查看</string>
+    <string name="up_to_date">已是最新版本</string>
+    <string name="check_update">检查更新</string>
+    <string name="checking_update">正在检查更新</string>
+    <string name="download_size">下载（%1$s MB）</string>
+    <string name="downloading">正在下载 %1$d%%</string>
+    <string name="cancel_download">取消下载</string>
+    <string name="install_stops_cast">安装时会停止投送</string>
+    <string name="install">安装</string>
+    <string name="retry">重试</string>
+    <string name="update_check_failed">无法连接 GitHub，请检查网络后重试</string>
+    <string name="update_download_failed">下载失败，请检查网络后重试</string>
+    <string name="apk_corrupt">安装包校验失败，已删除</string>
+    <string name="apk_unreadable">安装包无法识别，已删除</string>
+    <string name="apk_other_app">安装包不是本应用，已删除</string>
+    <string name="apk_not_newer">安装包版本不高于当前版本，已删除</string>
+    <string name="apk_other_signer">安装包签名与当前应用不一致，已删除</string>
+
+    <!-- 致谢页 -->
+    <string name="credits_based_on">本应用基于</string>
+    <string name="credits_inspired">设计启发</string>
+    <string name="credits_protocol">协议与算法参考</string>
+    <string name="credits_libraries">使用的库</string>
+    <string name="credit_homepod_plus">M-Pennn · Apache-2.0\n本应用由它修改而来</string>
+    <string name="credit_airbridge">kerrybob46644-commits · Apache-2.0\nHomePod-Plus 的投送引擎来自这里</string>
+    <string name="credit_home_pod_link">hello_unibody\n双音箱、声道拆分与音量跟随的思路</string>
+    <string name="credit_airplay2_sender">akustikrausch · Apache-2.0\nAirPlay 2 数据格式与时钟协商</string>
+    <string name="credit_pair_ap">ejurgensen · MIT\n设备认证流程</string>
+    <string name="credit_pyatv">postlund · MIT\n配对与加密的约定</string>
+    <string name="credit_owntone">OwnTone · GPL-2.0\n音频传输行为</string>
+    <string name="credit_ffmpeg">FFmpeg · LGPL-2.1+\nALAC 编码器移植自这里，该文件沿用 LGPL-2.1+</string>
+    <string name="credit_androidx">Google · Apache-2.0</string>
+    <string name="credit_bouncycastle">The Legion of the Bouncy Castle · MIT</string>
+    <string name="credits_license">本应用以 Apache-2.0 许可证开源。感谢以上每一位作者。</string>
+
+    <!-- 错误说明 -->
+    <string name="err_denied_hint">在 iPhone 的「家庭」App 中，把扬声器与电视的访问权限改为同一网络上的任何人，并关闭密码</string>
+    <string name="err_pin_timeout">没有及时输入 PIN</string>
+    <string name="err_pin_timeout_hint">重新开始投送，并在两分钟内输入设备上显示的 PIN</string>
+    <string name="err_pin">PIN 没有通过</string>
+    <string name="err_pin_hint">等几分钟再试，并核对设备屏幕上的数字</string>
+    <string name="err_attempts">尝试次数过多</string>
+    <string name="err_attempts_hint">等几分钟再试，仍然不行就重启音箱</string>
+    <string name="err_capture">没有取到手机的声音</string>
+    <string name="err_capture_hint">重新开始投送，并在系统弹窗中允许共享整个屏幕</string>
+    <string name="err_unreachable">连不上音箱</string>
+    <string name="err_unreachable_hint">确认手机和音箱在同一个 Wi-Fi，音箱已通电；如果音箱换过 IP，请重新选择它</string>
+    <string name="err_closed">音箱断开了连接</string>
+    <string name="err_closed_hint">可能有其他设备接管了音箱，或 Wi-Fi 中断，可以重新开始投送</string>
+    <string name="err_other">投送中断</string>
+    <string name="err_other_hint">可以重新开始投送；具体原因在「设置 → 诊断」的运行日志中</string>
+
+    <!-- 通知与快捷开关 -->
+    <string name="notif_connecting">正在连接</string>
+    <string name="notif_background">正在后台投送</string>
+    <string name="notif_volume_level">音量 %1$d%%</string>
+    <string name="stop">停止</string>
+    <string name="tile_description">音频投送</string>
+</resources>

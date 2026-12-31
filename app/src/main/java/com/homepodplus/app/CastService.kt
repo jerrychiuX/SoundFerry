@@ -32,6 +32,7 @@ class CastService : Service() {
 
     companion object {
         const val ACTION_START = "com.homepodplus.app.action.START"
+        const val ACTION_RETARGET = "com.homepodplus.app.action.RETARGET"
         const val ACTION_STOP = "com.homepodplus.app.action.STOP"
         const val ACTION_TEST_TONE = "com.homepodplus.app.action.TEST_TONE"
         const val ACTION_VOL_UP = "com.homepodplus.app.action.VOL_UP"
@@ -48,7 +49,7 @@ class CastService : Service() {
 
     private var projection: MediaProjection? = null
     private var capture: AudioCapture? = null
-    private val activeSenders = ArrayList<RaopSender>()
+    private val activeSenders = java.util.concurrent.CopyOnWriteArrayList<RaopSender>() // 切换音箱时采集线程仍在遍历
     private var startedStates = BooleanArray(0)
     private var savedTargetDevices: List<AirplayDevice> = emptyList()
     @Volatile private var streamingSeconds: Long = 0L
@@ -176,6 +177,7 @@ class CastService : Service() {
             }
             ACTION_TEST_TONE -> toggleTestTone()
             ACTION_START -> startCasting(intent)
+            ACTION_RETARGET -> retarget()
         }
         return START_NOT_STICKY
     }
@@ -233,11 +235,12 @@ class CastService : Service() {
         CastController.updateCurrentDuration(0L)
 
         startForegroundCompat()
-        CastController.setConnecting(targetDevices.first())
+        CastController.setConnecting(targetDevices)
 
         val mpm = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         val proj = mpm.getMediaProjection(resultCode, data) ?: run {
             CastController.addLog("无法创建屏幕捕获会话")
+            CastController.resetConnection("无法创建屏幕捕获会话")
             stopSelf()
             return
         }
@@ -308,7 +311,7 @@ class CastService : Service() {
                     if (count == 1) {
                         activeSenders.getOrNull(0)?.pushPcm(samples, rate)
                     } else {
-                        val activeSpeakers = config.speakers.take(count)
+                        val activeSpeakers = CastController.state.value.dualConfig.speakers.take(count)
                         val needsLeft = activeSpeakers.any { it.channel == SpeakerChannel.LEFT }
                         val needsRight = activeSpeakers.any { it.channel == SpeakerChannel.RIGHT }
                         val len = samples.size
@@ -333,7 +336,7 @@ class CastService : Service() {
                             }
                         }
                         for (idx in 0 until minOf(count, activeSenders.size)) {
-                            val snd = activeSenders[idx]
+                            val snd = activeSenders.getOrNull(idx) ?: break
                             val ch = activeSpeakers[idx].channel
                             when (ch) {
                                 SpeakerChannel.STEREO -> snd.pushPcm(samples, rate)
@@ -355,6 +358,7 @@ class CastService : Service() {
 
         if (!capture!!.start()) {
             CastController.addLog("无法捕获系统音频（请检查是否允许投射屏幕/音频）")
+            CastController.resetConnection("无法捕获系统音频")
             cleanup()
             stopSelf()
             return
@@ -395,6 +399,7 @@ class CastService : Service() {
                     val allConnected = startedStates.isNotEmpty() && startedStates.all { it }
                     if (allConnected) {
                         CastController.setStreamingMulti(activeSenders)
+                        CastController.setConnected(true)
                     }
                     val masterVol = CastController.state.value.volume
                     val config = CastController.state.value.dualConfig
@@ -437,12 +442,24 @@ class CastService : Service() {
         }
     }
 
+    private fun retarget() {
+        if (stopping || activeSenders.isEmpty()) return
+        val targets = CastController.state.value.dualConfig.activeSpeakers.map {
+            AirplayDevice(name = it.name, host = it.host, port = it.port, type = "_airplay._tcp.local")
+        }
+        if (targets.isEmpty()) return
+        savedTargetDevices = targets
+        CastController.setConnecting(targets)
+        reconnectSenders("切换音箱")
+    }
+
     private fun reconnectSenders(reason: String) {
         if (stopping || savedTargetDevices.isEmpty()) return
-        CastController.addLog("触发定时自动重连 ($reason)，正在快速重建音频会话...")
+        CastController.addLog("正在重连 ($reason)，正在快速重建音频会话...")
         val finishedDuration = streamingSeconds
         streamingSeconds = 0L
         CastController.recordSessionFinished(finishedDuration)
+        CastController.setConnected(false)
 
         val gen = ++sessionGeneration
         val oldSenders = ArrayList(activeSenders)
@@ -589,13 +606,13 @@ class CastService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_airplay)
             .setContentTitle(getString(R.string.app_name))
-            .setContentText("正在建立连接...")
+            .setContentText(getString(R.string.notif_connecting))
             .setContentIntent(openPi)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
-            .addAction(0, "取消", stopPi)
+            .addAction(0, getString(R.string.cancel), stopPi)
             .build()
     }
 
@@ -626,13 +643,13 @@ class CastService : Service() {
             return NotificationCompat.Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_airplay)
                 .setContentTitle(getString(R.string.app_name))
-                .setContentText("后台投送运行中")
+                .setContentText(getString(R.string.notif_background))
                 .setContentIntent(openPi)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setShowWhen(false)
                 .setCategory(NotificationCompat.CATEGORY_SERVICE)
-                .addAction(0, "停止", stopPi)
+                .addAction(0, getString(R.string.stop), stopPi)
                 .build()
         }
 
@@ -661,7 +678,7 @@ class CastService : Service() {
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_airplay)
             .setContentTitle(getString(R.string.app_name))
-            .setContentText("音量 $pct%")
+            .setContentText(getString(R.string.notif_volume_level, pct))
             .setProgress(100, pct, false)
             .setContentIntent(openPi)
             .setOngoing(true)
@@ -670,7 +687,7 @@ class CastService : Service() {
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .addAction(0, "- 10%", downPi)
             .addAction(0, "+ 10%", upPi)
-            .addAction(0, "停止", stopPi)
+            .addAction(0, getString(R.string.stop), stopPi)
 
         // 状态栏条状标签 (Status Chip) 与升级实时动态标记
         builder.extras.putBoolean("android.requestPromotedOngoing", true)
