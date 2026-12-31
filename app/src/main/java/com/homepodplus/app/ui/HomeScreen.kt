@@ -232,7 +232,7 @@ private fun CastEmblem(live: Boolean, connecting: Boolean) {
                 .background(container, MaterialShapes.Cookie9Sided.toShape())
         )
         Icon(
-            painterResource(R.drawable.ic_cast_tab),
+            painterResource(R.drawable.ic_boat),
             contentDescription = null,
             tint = content,
             modifier = Modifier.size(64.dp)

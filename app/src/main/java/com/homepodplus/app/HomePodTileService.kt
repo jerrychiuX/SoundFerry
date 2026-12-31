@@ -48,7 +48,7 @@ class HomePodTileService : TileService() {
         val streaming = CastController.state.value.streaming
         tile.state = if (streaming) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         tile.label = getString(R.string.tile_name)
-        tile.icon = android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_stat_airplay)
+        tile.icon = android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_boat)
         tile.contentDescription = getString(R.string.tile_description)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             tile.subtitle = getString(if (streaming) R.string.status_casting else R.string.status_idle)

@@ -594,7 +594,7 @@ class CastService : Service() {
         )
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_airplay)
+            .setSmallIcon(R.drawable.ic_boat)
             .setContentTitle(getString(R.string.app_name))
             .setContentText(getString(R.string.notif_connecting))
             .setContentIntent(openPi)
@@ -631,7 +631,7 @@ class CastService : Service() {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )
             return NotificationCompat.Builder(this, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_stat_airplay)
+                .setSmallIcon(R.drawable.ic_boat)
                 .setContentTitle(getString(R.string.app_name))
                 .setContentText(getString(R.string.notif_background))
                 .setContentIntent(openPi)
@@ -666,7 +666,7 @@ class CastService : Service() {
         // 2. 仅保留最核心的「当前音量」与「三个按键」，去除一切冗余说明文字
         // 3. 接入 setShortCriticalText 与 Promoted Ongoing 标志，在顶部状态栏以独立实时动态胶囊标签呈现
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_airplay)
+            .setSmallIcon(R.drawable.ic_boat)
             .setContentTitle(getString(R.string.app_name))
             .setContentText(getString(R.string.notif_volume_level, pct))
             .setProgress(100, pct, false)
