@@ -20,13 +20,13 @@ import androidx.core.content.ContextCompat
 import com.homepodplus.app.ui.AppRoot
 import com.homepodplus.app.ui.AppTheme
 import com.homepodplus.app.ui.isAppInDarkTheme
+import com.homepodplus.app.ui.openAppSettings
 import com.homepodplus.app.update.UpdateManager
 
 class MainActivity : ComponentActivity() {
 
-    private companion object {
-        const val PERM_LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
-    }
+    /** 系统不再弹出附近设备权限，只能去应用设置里打开。 */
+    private var localNetworkBlocked = false
 
     private val projectionLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -44,6 +44,7 @@ class MainActivity : ComponentActivity() {
                 ContextCompat.startForegroundService(this, intent)
             } else {
                 CastController.addLog("未获得屏幕/音频捕获授权")
+                if (config.isConfigured) CastController.resetConnection("未获得共享授权")
             }
         }
 
@@ -51,27 +52,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         AppSettings.load(applicationContext)
         enableEdgeToEdge()
-        if (Build.VERSION.SDK_INT >= 33) {
-            val perms = ArrayList<String>()
-            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                perms.add(Manifest.permission.POST_NOTIFICATIONS)
-            }
-            val localNetworkExists = try {
-                packageManager.getPermissionInfo(PERM_LOCAL_NETWORK, 0)
-                true
-            } catch (e: Exception) {
-                false
-            }
-            if (localNetworkExists &&
-                checkSelfPermission(PERM_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED
-            ) {
-                perms.add(PERM_LOCAL_NETWORK)
-            }
-            if (perms.isNotEmpty()) {
-                requestPermissions(perms.toTypedArray(), 100)
-            }
-        }
         CastController.loadManual(applicationContext)
+        val firstUse = !AppSettings.state.value.setupDone && !CastController.state.value.dualConfig.isConfigured
+        // 首次使用由引导页说明用途后再请求
+        if (savedInstanceState == null && !firstUse) requestMissingPermissions()
         CastController.startDiscovery(applicationContext)
         if (savedInstanceState == null) UpdateManager.autoCheck(applicationContext)
 
@@ -86,22 +70,51 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
                 onDispose {}
             }
-            AppTheme(dark, settings.dynamicColor) { AppRoot(onStartCast = ::startCast) }
+            AppTheme(dark, settings.dynamicColor) {
+                AppRoot(
+                    onStartCast = ::startCast,
+                    onAllowLocalNetwork = ::allowLocalNetwork,
+                    onAllowNotifications = ::allowNotifications
+                )
+            }
         }
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         // 首次启动时扫描早于授权，会直接失败，授权后要重新开始
-        val i = permissions.indexOf(PERM_LOCAL_NETWORK)
-        if (i >= 0 && grantResults.getOrNull(i) == PackageManager.PERMISSION_GRANTED) {
+        val i = permissions.indexOf(Permissions.LOCAL_NETWORK)
+        val granted = i >= 0 && grantResults.getOrNull(i) == PackageManager.PERMISSION_GRANTED
+        if (i >= 0) localNetworkBlocked = !granted && !shouldShowRequestPermissionRationale(Permissions.LOCAL_NETWORK)
+        if (granted) {
             CastController.stopDiscovery()
             CastController.startDiscovery(applicationContext)
         }
     }
 
+    private fun requestMissingPermissions() {
+        val missing = buildList {
+            if (!Permissions.hasNotifications(this@MainActivity)) add(Manifest.permission.POST_NOTIFICATIONS)
+            if (!Permissions.hasLocalNetwork(this@MainActivity)) add(Permissions.LOCAL_NETWORK)
+        }
+        if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), 100)
+    }
+
+    private fun allowLocalNetwork() {
+        if (localNetworkBlocked) openAppSettings(this)
+        else requestPermissions(arrayOf(Permissions.LOCAL_NETWORK), 100)
+    }
+
+    private fun allowNotifications() {
+        if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 100)
+    }
+
     private fun startCast() {
         if (!CastController.state.value.dualConfig.isConfigured) return
+        if (!Permissions.hasLocalNetwork(this)) {
+            CastController.resetConnection("没有附近设备权限")
+            return
+        }
         val mpm = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         // 直接请求整个屏幕，跳过容易选错的「选择应用」一步
         projectionLauncher.launch(

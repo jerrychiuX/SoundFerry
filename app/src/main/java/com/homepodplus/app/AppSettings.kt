@@ -14,13 +14,19 @@ object AppSettings {
     data class State(
         val themeMode: ThemeMode = ThemeMode.SYSTEM,
         val dynamicColor: Boolean = true,
-        val autoCheckUpdate: Boolean = true
+        val autoCheckUpdate: Boolean = true,
+        /** 首次设置引导已完成或已跳过。 */
+        val setupDone: Boolean = false,
+        /** 已经解释过为什么要共享屏幕。 */
+        val shareExplained: Boolean = false
     )
 
     private const val PREFS = "app_settings"
     private const val KEY_THEME = "theme_mode"
     private const val KEY_DYNAMIC = "dynamic_color"
     private const val KEY_AUTO_UPDATE = "auto_check_update"
+    private const val KEY_SETUP_DONE = "setup_done"
+    private const val KEY_SHARE_EXPLAINED = "share_explained"
 
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state
@@ -32,7 +38,9 @@ object AppSettings {
         _state.value = State(
             themeMode = ThemeMode.entries.firstOrNull { it.name == p.getString(KEY_THEME, null) } ?: ThemeMode.SYSTEM,
             dynamicColor = p.getBoolean(KEY_DYNAMIC, true),
-            autoCheckUpdate = p.getBoolean(KEY_AUTO_UPDATE, true)
+            autoCheckUpdate = p.getBoolean(KEY_AUTO_UPDATE, true),
+            setupDone = p.getBoolean(KEY_SETUP_DONE, false),
+            shareExplained = p.getBoolean(KEY_SHARE_EXPLAINED, false)
         )
     }
 
@@ -59,5 +67,15 @@ object AppSettings {
     fun setAutoCheckUpdate(context: Context, on: Boolean) {
         prefs(context).edit().putBoolean(KEY_AUTO_UPDATE, on).apply()
         _state.update { it.copy(autoCheckUpdate = on) }
+    }
+
+    fun finishSetup(context: Context) {
+        prefs(context).edit().putBoolean(KEY_SETUP_DONE, true).apply()
+        _state.update { it.copy(setupDone = true) }
+    }
+
+    fun setShareExplained(context: Context) {
+        prefs(context).edit().putBoolean(KEY_SHARE_EXPLAINED, true).apply()
+        _state.update { it.copy(shareExplained = true) }
     }
 }

@@ -29,13 +29,14 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import com.homepodplus.app.AppSettings
 import com.homepodplus.app.CastController
 import com.homepodplus.app.DetailedLogger
 import com.homepodplus.app.R
 import com.homepodplus.app.update.UpdateManager
 
 @Composable
-fun AppRoot(onStartCast: () -> Unit) {
+fun AppRoot(onStartCast: () -> Unit, onAllowLocalNetwork: () -> Unit, onAllowNotifications: () -> Unit) {
     val context = LocalContext.current
     val ui by CastController.state.collectAsState()
     val updateState by UpdateManager.state.collectAsState()
@@ -45,6 +46,21 @@ fun AppRoot(onStartCast: () -> Unit) {
     // null 为投送页；rememberSaveable 保证切换主题或旋转后留在原页面
     var page by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
     var picking by rememberSaveable { mutableStateOf(false) }
+    var explainingShare by rememberSaveable { mutableStateOf(false) }
+    val settings by AppSettings.state.collectAsState()
+
+    if (!settings.setupDone && !ui.dualConfig.isConfigured) {
+        SetupScreen(
+            onAllowLocalNetwork = onAllowLocalNetwork,
+            onAllowNotifications = onAllowNotifications,
+            onPickSpeaker = {
+                AppSettings.finishSetup(context)
+                picking = true
+            },
+            onSkip = { AppSettings.finishSetup(context) }
+        )
+        return
+    }
 
     BackHandler(enabled = page != null) {
         page = page?.parent
@@ -110,9 +126,10 @@ fun AppRoot(onStartCast: () -> Unit) {
             HomeScreen(
                 ui = ui,
                 update = (updateState as? UpdateManager.State.Available)?.info?.takeIf { it.version != skipped },
-                onStart = onStartCast,
+                onStart = { if (settings.shareExplained) onStartCast() else explainingShare = true },
                 onStop = { CastController.stop(context) },
                 onPickSpeaker = { picking = true },
+                onAllowLocalNetwork = onAllowLocalNetwork,
                 onOpenLatency = { page = SettingsPage.PLAYBACK },
                 onOpenUpdate = { page = SettingsPage.ABOUT },
                 onSkipUpdate = { UpdateManager.skip(context, it.version) },
@@ -139,7 +156,26 @@ fun AppRoot(onStartCast: () -> Unit) {
                 CastController.editConfig { it.withSelection(chosen) }
                 if (ui.connected && before != chosen.map { it.host to it.port }) CastController.retarget(context)
             },
+            onAllowLocalNetwork = onAllowLocalNetwork,
             onDismiss = { picking = false }
+        )
+    }
+
+    if (explainingShare) {
+        AlertDialog(
+            onDismissRequest = { explainingShare = false },
+            title = { Text(stringResource(R.string.share_title)) },
+            text = { Text(stringResource(R.string.share_text)) },
+            confirmButton = {
+                Button(onClick = {
+                    explainingShare = false
+                    AppSettings.setShareExplained(context)
+                    onStartCast()
+                }) { Text(stringResource(R.string.continue_action)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { explainingShare = false }) { Text(stringResource(R.string.cancel)) }
+            }
         )
     }
 

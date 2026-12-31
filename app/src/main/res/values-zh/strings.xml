@@ -237,4 +237,40 @@
     <string name="notif_volume_level">音量 %1$d%%</string>
     <string name="stop">停止</string>
     <string name="tile_description">音频投送</string>
+
+    <!-- 设置引导与问题提示 -->
+    <string name="connect">去连接</string>
+    <string name="allow">允许</string>
+    <string name="done">已完成</string>
+    <string name="continue_action">继续</string>
+    <string name="open_settings">打开设置</string>
+    <string name="try_again_cast">重新投送</string>
+    <string name="show_steps">查看步骤</string>
+    <string name="setup_title">开始之前</string>
+    <string name="setup_intro">准备好下面几项，就能把手机的声音送到音箱。</string>
+    <string name="setup_wifi">连接 Wi-Fi</string>
+    <string name="setup_wifi_hint">手机和音箱要在同一个网络</string>
+    <string name="setup_local">访问附近设备</string>
+    <string name="setup_local_hint">用来在网络里找到并连接音箱</string>
+    <string name="setup_notification">显示通知（可选）</string>
+    <string name="setup_notification_hint">投送时在通知栏调音量或停止</string>
+    <string name="setup_later">以后再说</string>
+    <string name="share_title">允许共享屏幕</string>
+    <string name="share_text">Android 把录制声音和共享屏幕放在同一个权限里，所以接下来会弹出共享屏幕的提示。SoundFerry 只取声音，不会查看或发送画面。\n\n投送时手机会静音，声音从音箱播放。</string>
+    <string name="no_sound_hint">暂时没有声音。如果音乐正在播放，可能是那个应用不允许录制声音，换一个应用试试。</string>
+    <string name="scan_permission">需要访问附近设备</string>
+    <string name="scan_permission_hint">没有这个权限就找不到音箱。如果系统不再询问，请在应用设置的「权限」中打开「附近设备」。</string>
+    <string name="scan_wifi">手机没有连接 Wi-Fi</string>
+    <string name="scan_wifi_hint">连接到音箱所在的 Wi-Fi，会自动继续查找。</string>
+    <string name="scan_not_found">还没有找到音箱</string>
+    <string name="scan_not_found_hint">1. 确认音箱已通电，并和手机连着同一个 Wi-Fi，不要用访客网络\n2. 在路由器中关闭「AP 隔离」\n3. 重启音箱后重新扫描\n\n知道音箱的 IP 时，也可以手动输入。</string>
+    <string name="scan_not_found_vpn_hint">1. 暂时关闭 VPN，或在 VPN 中允许访问局域网\n2. 确认音箱已通电，并和手机连着同一个 Wi-Fi，不要用访客网络\n3. 在路由器中关闭「AP 隔离」\n\n知道音箱的 IP 时，也可以手动输入。</string>
+    <string name="err_share">没有允许共享屏幕</string>
+    <string name="err_share_hint">投送需要这个权限来取得声音，画面不会被发送。重新投送，并在系统弹窗中点允许。</string>
+    <string name="err_share_ended">系统结束了共享</string>
+    <string name="err_share_ended_hint">在状态栏停止共享，或另一个应用开始录屏时会这样，部分系统锁屏后也会。重新投送即可。</string>
+    <string name="err_permission_hint">允许访问附近设备后，才能连接音箱。</string>
+    <string name="err_wifi_hint">连接到音箱所在的 Wi-Fi 后重新投送。</string>
+    <string name="err_unreachable_vpn_hint">确认音箱已通电，并和手机在同一个 Wi-Fi；换过 IP 就重新选择它。仍连不上时，关闭 VPN，或在 VPN 中允许访问局域网。</string>
+    <string name="ip_invalid">格式类似 192.168.1.20</string>
 </resources>

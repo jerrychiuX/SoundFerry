@@ -46,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -68,6 +69,7 @@ fun HomeScreen(
     onStart: () -> Unit,
     onStop: () -> Unit,
     onPickSpeaker: () -> Unit,
+    onAllowLocalNetwork: () -> Unit,
     onOpenLatency: () -> Unit,
     onOpenUpdate: () -> Unit,
     onSkipUpdate: (ReleaseInfo) -> Unit,
@@ -77,7 +79,7 @@ fun HomeScreen(
     val busy = ui.streaming || ui.connecting
     val names = if (busy && ui.targetNames.isNotEmpty()) ui.targetNames else ui.dualConfig.activeSpeakers.map { it.name }
     val configured = ui.dualConfig.isConfigured
-    val error = if (busy) null else explainError(ui.lastError)
+    val error = if (busy) null else explainError(ui.lastError, rememberReadiness())
 
     BoxWithConstraints(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         // 内容不足一屏时撑满，让主按钮留在拇指区；横屏或大字体时可滚动
@@ -93,7 +95,7 @@ fun HomeScreen(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (update != null) UpdateBanner(update, onOpenUpdate) { onSkipUpdate(update) }
                 AnimatedVisibility(visible = error != null) {
-                    if (error != null) ErrorCard(error, onPickSpeaker)
+                    if (error != null) ErrorCard(error, onPickSpeaker, onStart, onAllowLocalNetwork)
                 }
             }
 
@@ -101,8 +103,11 @@ fun HomeScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.padding(vertical = 24.dp)
             ) {
-                CastEmblem(live = ui.connected, connecting = busy && !ui.connected)
-                Spacer(Modifier.size(28.dp))
+                // 有提示卡片时让出空间，主按钮才不会被挤出屏幕
+                if (error == null) {
+                    CastEmblem(live = ui.connected, connecting = busy && !ui.connected)
+                    Spacer(Modifier.size(28.dp))
+                }
                 Text(
                     text = names.joinToString(stringResource(R.string.list_separator)).ifEmpty { stringResource(R.string.no_speaker_title) },
                     style = MaterialTheme.typography.headlineMedium,
@@ -128,6 +133,15 @@ fun HomeScreen(
                         text = formatClock(ui.currentDurationSeconds),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (ui.connected && ui.silent) {
+                    Spacer(Modifier.size(12.dp))
+                    Text(
+                        text = stringResource(R.string.no_sound_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
                     )
                 }
                 Spacer(Modifier.size(16.dp))
@@ -277,7 +291,14 @@ private fun VolumeCard(volume: Float) {
 }
 
 @Composable
-private fun ErrorCard(error: ErrorText, onPickSpeaker: () -> Unit) {
+private fun ErrorCard(
+    error: ErrorText,
+    onPickSpeaker: () -> Unit,
+    onRetry: () -> Unit,
+    onAllowLocalNetwork: () -> Unit
+) {
+    val context = LocalContext.current
+    val textColors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onErrorContainer)
     Card(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.errorContainer,
@@ -301,11 +322,33 @@ private fun ErrorCard(error: ErrorText, onPickSpeaker: () -> Unit) {
                 }
             }
             Text(stringResource(error.hint), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(end = 8.dp))
-            TextButton(
-                onClick = onPickSpeaker,
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onErrorContainer),
-                modifier = Modifier.align(Alignment.End)
-            ) { Text(stringResource(R.string.rechoose_speaker)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.align(Alignment.End)) {
+                if (error.action != ErrorAction.CHOOSE_SPEAKER) {
+                    TextButton(
+                        colors = textColors,
+                        onClick = {
+                            when (error.action) {
+                                ErrorAction.WIFI -> openWifiSettings(context)
+                                ErrorAction.PERMISSION -> onAllowLocalNetwork()
+                                ErrorAction.ACCESS_STEPS -> CastController.triggerAccessDeniedAlert()
+                                else -> onRetry()
+                            }
+                        }
+                    ) {
+                        Text(
+                            stringResource(
+                                when (error.action) {
+                                    ErrorAction.WIFI -> R.string.connect
+                                    ErrorAction.PERMISSION -> R.string.allow
+                                    ErrorAction.ACCESS_STEPS -> R.string.show_steps
+                                    else -> R.string.try_again_cast
+                                }
+                            )
+                        )
+                    }
+                }
+                TextButton(onClick = onPickSpeaker, colors = textColors) { Text(stringResource(R.string.rechoose_speaker)) }
+            }
         }
     }
 }

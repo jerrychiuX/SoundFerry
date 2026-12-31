@@ -237,4 +237,40 @@
     <string name="notif_volume_level">Volume %1$d%%</string>
     <string name="stop">Stop</string>
     <string name="tile_description">Audio casting</string>
+
+    <!-- 设置引导与问题提示 -->
+    <string name="connect">Connect</string>
+    <string name="allow">Allow</string>
+    <string name="done">Done</string>
+    <string name="continue_action">Continue</string>
+    <string name="open_settings">Open settings</string>
+    <string name="try_again_cast">Cast again</string>
+    <string name="show_steps">Show steps</string>
+    <string name="setup_title">Before you start</string>
+    <string name="setup_intro">Get these ready to send your phone’s audio to a speaker.</string>
+    <string name="setup_wifi">Connect to Wi-Fi</string>
+    <string name="setup_wifi_hint">Your phone and speaker need the same network</string>
+    <string name="setup_local">Access nearby devices</string>
+    <string name="setup_local_hint">Used to find and connect to your speaker</string>
+    <string name="setup_notification">Show notifications (optional)</string>
+    <string name="setup_notification_hint">Change volume or stop from the notification</string>
+    <string name="setup_later">Not now</string>
+    <string name="share_title">Allow screen sharing</string>
+    <string name="share_text">Android uses one permission for audio capture and screen sharing, so you’ll see a screen sharing prompt next. SoundFerry only uses the audio. It never views or sends your screen.\n\nYour phone is muted while casting, and sound plays from the speaker.</string>
+    <string name="no_sound_hint">No sound right now. If something is playing, that app may block audio capture. Try another app.</string>
+    <string name="scan_permission">Nearby devices access needed</string>
+    <string name="scan_permission_hint">Speakers can’t be found without it. If Android no longer asks, turn on Nearby devices under Permissions in app settings.</string>
+    <string name="scan_wifi">Your phone isn’t on Wi-Fi</string>
+    <string name="scan_wifi_hint">Connect to the speaker’s Wi-Fi network. The search continues automatically.</string>
+    <string name="scan_not_found">No speakers found yet</string>
+    <string name="scan_not_found_hint">1. Check that the speaker is on and uses the same Wi-Fi as your phone, not a guest network\n2. Turn off AP isolation on your router\n3. Restart the speaker, then rescan\n\nIf you know its IP address, you can enter it instead.</string>
+    <string name="scan_not_found_vpn_hint">1. Turn off your VPN for now, or allow local network access in it\n2. Check that the speaker is on and uses the same Wi-Fi as your phone, not a guest network\n3. Turn off AP isolation on your router\n\nIf you know its IP address, you can enter it instead.</string>
+    <string name="err_share">Screen sharing wasn’t allowed</string>
+    <string name="err_share_hint">Casting needs it to get the audio. Your screen is never sent. Cast again and allow it when Android asks.</string>
+    <string name="err_share_ended">Android ended screen sharing</string>
+    <string name="err_share_ended_hint">This happens when sharing is stopped from the status bar or another app starts recording, and on some phones after locking. Just cast again.</string>
+    <string name="err_permission_hint">Allow access to nearby devices to connect to the speaker.</string>
+    <string name="err_wifi_hint">Connect to the speaker’s Wi-Fi network, then cast again.</string>
+    <string name="err_unreachable_vpn_hint">Check that the speaker is on and on the same Wi-Fi as your phone. If its IP address changed, choose it again. If it still fails, turn off your VPN or allow local network access in it.</string>
+    <string name="ip_invalid">Use a format like 192.168.1.20</string>
 </resources>

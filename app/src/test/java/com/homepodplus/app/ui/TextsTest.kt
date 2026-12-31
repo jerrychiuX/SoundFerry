@@ -31,4 +31,12 @@ class TextsTest {
         assertEquals("01:05", formatClock(65))
         assertEquals("1:00:01", formatClock(3601))
     }
+
+    @Test
+    fun normalizesTypedAddress() {
+        assertEquals("192.168.1.20", normalizeHost(" 192。168.1．20 "))
+        assertEquals("speaker.local", normalizeHost("speaker.local"))
+        assertEquals("fe80::1", normalizeHost("fe80::1"))
+        for (bad in listOf("", "192.168.1", "192.168.1.300", "..1921681250", "a b")) assertNull(normalizeHost(bad))
+    }
 }

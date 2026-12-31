@@ -47,7 +47,7 @@ class CastService : Service() {
         private const val NOTIF_ID = 1
     }
 
-    private var projection: MediaProjection? = null
+    @Volatile private var projection: MediaProjection? = null
     private var capture: AudioCapture? = null
     private val activeSenders = java.util.concurrent.CopyOnWriteArrayList<RaopSender>() // 切换音箱时采集线程仍在遍历
     private var startedStates = BooleanArray(0)
@@ -75,6 +75,7 @@ class CastService : Service() {
 
     // 连接就绪与首包推流状态（确保 Live Update 仅在推流完全就绪后弹出）
     @Volatile private var hasCapturedPcm = false
+    private var lastSoundAt = 0L // 只在采集线程使用
     @Volatile private var hasPushedFirstFrame = false
 
     // 观察 CastController 状态刷新通知
@@ -234,8 +235,11 @@ class CastService : Service() {
         proj.registerCallback(
             object : MediaProjection.Callback() {
                 override fun onStop() {
+                    // 自己结束投送时也会收到回调，此时 projection 已清空
+                    if (projection !== proj) return
                     CastController.addLog("屏幕捕获授权被系统撤销")
                     stopCasting()
+                    CastController.resetConnection("共享被系统结束")
                     stopSelf()
                 }
             },
@@ -293,6 +297,7 @@ class CastService : Service() {
                     hasPushedFirstFrame = true
                     uiHandler.post { updateLiveNotification() }
                 }
+                trackSilence(samples, allConnected)
                 if (!testToneOn) {
                     val count = activeSenders.size
                     if (count == 1) {
@@ -355,6 +360,14 @@ class CastService : Service() {
         for (snd in activeSenders) {
             snd.start()
         }
+    }
+
+    /** 连续 10 秒采集到的都是零才算没有声音，避免歌曲间隙误报。 */
+    private fun trackSilence(samples: ShortArray, connected: Boolean) {
+        val now = SystemClock.elapsedRealtime()
+        if (!connected || testToneOn || samples.any { it != 0.toShort() }) lastSoundAt = now
+        val silent = now - lastSoundAt > 10_000L
+        if (silent != CastController.state.value.silent) CastController.setSilent(silent)
     }
 
     private fun createSender(device: AirplayDevice, index: Int, gen: Int): RaopSender {
@@ -533,11 +546,12 @@ class CastService : Service() {
         capture?.stop()
         releaseNetworkLocks()
         capture = null
+        val ending = projection
+        projection = null
         try {
-            projection?.stop()
+            ending?.stop()
         } catch (_: Exception) {
         }
-        projection = null
     }
 
     private fun acquireNetworkLocks() {

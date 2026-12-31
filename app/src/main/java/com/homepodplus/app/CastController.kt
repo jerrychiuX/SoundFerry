@@ -182,6 +182,8 @@ object CastController {
         val volume: Float = DEFAULT_START_VOLUME,
         val dualConfig: DualConfig = DualConfig(),
         val accessDeniedAlert: Boolean = false,
+        /** 已连接，但有一段时间没有采集到声音。 */
+        val silent: Boolean = false,
         val pinPrompt: PinPrompt? = null,
         val lastError: String? = null,
         val targetNames: List<String> = emptyList(),
@@ -435,6 +437,7 @@ object CastController {
             it.copy(
                 connecting = true,
                 connected = false,
+                silent = false,
                 lastError = null,
                 targetNames = devices.map { d -> d.name },
                 streaming = false,
@@ -453,6 +456,10 @@ object CastController {
 
     fun setConnected(value: Boolean) {
         _state.update { it.copy(connected = value) }
+    }
+
+    fun setSilent(value: Boolean) {
+        _state.update { it.copy(silent = value) }
     }
 
     fun dismissError() {
@@ -497,6 +504,7 @@ object CastController {
                 streaming = false,
                 status = reason ?: "未投送",
                 connected = false,
+                silent = false,
                 testToneOn = false,
                 // 下次开始时不超过设定的起始音量
                 volume = it.volume.coerceAtMost(it.dualConfig.defaultVolume),

@@ -25,13 +25,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -44,6 +47,7 @@ import com.homepodplus.app.MAX_SPEAKERS
 import com.homepodplus.app.R
 import com.homepodplus.app.SpeakerItemConfig
 import com.homepodplus.app.airplay.AirplayDevice
+import kotlinx.coroutines.delay
 
 @Composable
 fun PinDialog(prompt: CastController.PinPrompt) {
@@ -88,12 +92,31 @@ fun SpeakerPickerSheet(
     ui: CastController.UiState,
     onRescan: () -> Unit,
     onConfirm: (List<SpeakerItemConfig>) -> Unit,
+    onAllowLocalNetwork: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val view = LocalView.current
     val configured = ui.dualConfig.activeSpeakers
     var picked by remember { mutableStateOf(configured) }
     var editing by remember { mutableStateOf(false) }
+    val ready = rememberReadiness()
+    var scan by remember { mutableIntStateOf(0) }
+    var timedOut by remember { mutableStateOf(false) }
+    LaunchedEffect(scan) {
+        timedOut = false
+        delay(10_000)
+        timedOut = true
+    }
+    // 刚连上 Wi-Fi 或刚得到权限时重新扫描
+    val usable = ready.wifi && ready.localNetwork
+    var wasUsable by remember { mutableStateOf(usable) }
+    LaunchedEffect(usable) {
+        if (usable && !wasUsable) {
+            onRescan()
+            scan++
+        }
+        wasUsable = usable
+    }
 
     // 已配置但当前没扫描到的音箱也要列出来，否则无法取消选择
     val candidates = (ui.devices.map { SpeakerItemConfig(name = it.name, host = it.host, port = it.port) } + configured + picked)
@@ -110,6 +133,7 @@ fun SpeakerPickerSheet(
                 TextButton(onClick = {
                     AppHaptics.tick(view)
                     onRescan()
+                    scan++
                 }) {
                     Icon(painterResource(R.drawable.ic_refresh), null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
@@ -150,24 +174,9 @@ fun SpeakerPickerSheet(
                         }
                     ) { Text(d.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
-                if (candidates.isEmpty()) {
-                    item {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 32.dp)
-                        ) {
-                            CircularWavyProgressIndicator()
-                            Text(stringResource(R.string.searching))
-                            Text(
-                                stringResource(R.string.searching_hint),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
+                // 手动添加的音箱没有扫描信息，不能算作已经扫描到
+                if (!usable || ui.devices.none { it.txt.isNotEmpty() }) {
+                    item { ScanStatus(scanProblem(ready, timedOut), onAllowLocalNetwork) }
                 }
             }
             Row(
@@ -212,6 +221,7 @@ fun SpeakerEditDialog(
     var name by remember { mutableStateOf(initial.name) }
     var host by remember { mutableStateOf(initial.host) }
     var port by remember { mutableStateOf(initial.port.toString()) }
+    val address = normalizeHost(host)
     val portValue = port.toIntOrNull()?.takeIf { it in 1..65535 }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -220,7 +230,9 @@ fun SpeakerEditDialog(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.field_name)) }, singleLine = true)
                 OutlinedTextField(
-                    host, { host = it.trim() }, label = { Text(stringResource(R.string.field_ip)) }, singleLine = true,
+                    host, { host = it }, label = { Text(stringResource(R.string.field_ip)) }, singleLine = true,
+                    isError = host.isNotBlank() && address == null,
+                    supportingText = { if (host.isNotBlank() && address == null) Text(stringResource(R.string.ip_invalid)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
                 )
                 OutlinedTextField(
@@ -232,10 +244,43 @@ fun SpeakerEditDialog(
         },
         confirmButton = {
             Button(
-                enabled = host.isNotBlank() && portValue != null,
-                onClick = { onSave(initial.copy(name = name.trim().ifBlank { host }, host = host, port = portValue ?: 7000)) }
+                enabled = address != null && portValue != null,
+                onClick = { 
+                    val h = address ?: return@Button
+                    onSave(initial.copy(name = name.trim().ifBlank { h }, host = h, port = portValue ?: 7000))
+                }
             ) { Text(stringResource(R.string.save)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
     )
+}
+
+/** 还没扫描到音箱时，说明进度或该做什么。 */
+@Composable
+private fun ScanStatus(problem: ScanProblem?, onAllowLocalNetwork: () -> Unit) {
+    val context = LocalContext.current
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 24.dp)
+    ) {
+        // 超时后仍在后台继续扫描
+        if (problem != ScanProblem.PERMISSION && problem != ScanProblem.WIFI) CircularWavyProgressIndicator()
+        Text(stringResource(problem?.title ?: R.string.searching), style = MaterialTheme.typography.titleMedium)
+        Text(
+            stringResource(problem?.hint ?: R.string.searching_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        when (problem) {
+            ScanProblem.PERMISSION -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onAllowLocalNetwork) { Text(stringResource(R.string.allow)) }
+                TextButton(onClick = { openAppSettings(context) }) { Text(stringResource(R.string.open_settings)) }
+            }
+            ScanProblem.WIFI -> Button(onClick = { openWifiSettings(context) }) { Text(stringResource(R.string.connect)) }
+            else -> Unit
+        }
+    }
 }
