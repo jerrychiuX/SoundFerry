@@ -32,6 +32,11 @@ private val MAC_PREFIX = Regex("^[0-9A-Fa-f]{12}@")
 /** _raop._tcp 的实例名形如 "7E53F9228346@客厅"，去掉前面的 MAC。 */
 fun displayName(serviceName: String): String = serviceName.replaceFirst(MAC_PREFIX, "")
 
+/** [old] 与 [new] 是同一台设备的同一种服务，只是名字变了。 */
+internal fun isRenamed(old: AirplayDevice, new: AirplayDevice): Boolean =
+    old.host == new.host && old.port == new.port && old.name != new.name &&
+        old.type.substringBefore("._tcp") == new.type.substringBefore("._tcp")
+
 /**
  * Raw mDNS browser for _airplay._tcp and _raop._tcp.
  * Tries the classic multicast socket on 5353 first; if that port is taken it
@@ -183,11 +188,7 @@ class MdnsDiscoverer(
                             type = type
                         )
                         val key = "$type|${dev.name}|${dev.host}:${dev.port}"
-                        val prevSize = devices.size
-                        devices[key] = dev
-                        if (devices.size != prevSize) {
-                            listener(devices.values.toList())
-                        }
+                        save(key, dev)
                     }
                 }
             )
@@ -533,10 +534,16 @@ class MdnsDiscoverer(
             txt = p.txt.toMap(),
             type = type
         )
-        val changed = devices[key] != dev
-        devices[key] = dev
         lastSeen[key] = System.currentTimeMillis()
         rawKeys.add(key)
-        if (changed) listener(devices.values.toList())
+        save(key, dev)
+    }
+
+    /** 记录扫描结果，并去掉同一设备改名前的条目。 */
+    @Synchronized
+    private fun save(key: String, dev: AirplayDevice) {
+        val renamed = devices.entries.removeAll { isRenamed(it.value, dev) }
+        val changed = devices.put(key, dev) != dev
+        if (renamed || changed) listener(devices.values.toList())
     }
 }

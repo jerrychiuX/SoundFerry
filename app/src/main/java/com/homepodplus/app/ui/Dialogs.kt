@@ -251,7 +251,10 @@ fun SpeakerEditDialog(
                 enabled = address != null && portValue != null,
                 onClick = { 
                     val h = address ?: return@Button
-                    onSave(initial.copy(name = name.trim().ifBlank { h }, host = h, port = portValue ?: 7000))
+                    val typed = name.trim()
+                    // 改过名字才算自定义；清空后恢复跟随音箱
+                    val custom = typed.isNotEmpty() && (initial.customName || typed != initial.name)
+                    onSave(initial.copy(name = typed.ifEmpty { h }, host = h, port = portValue ?: 7000, customName = custom))
                 }
             ) { Text(stringResource(R.string.save)) }
         },

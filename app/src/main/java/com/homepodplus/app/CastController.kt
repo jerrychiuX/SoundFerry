@@ -42,7 +42,8 @@ data class SpeakerItemConfig(
     val host: String = "",
     val port: Int = 7000,
     val channel: SpeakerChannel = SpeakerChannel.STEREO,
-    val volumeOffset: Float = 0f // 只能 <= 0f，0f 代表与主箱同音量
+    val volumeOffset: Float = 0f, // 只能 <= 0f，0f 代表与主箱同音量
+    val customName: Boolean = false // 用户自己起的名字，不跟随扫描结果
 )
 
 data class DualConfig(
@@ -127,6 +128,18 @@ data class DualConfig(
         }
         val empty = (slots.size until MAX_SPEAKERS).map { SpeakerItemConfig(name = "设备 ${it + 1}") }
         return copy(deviceCount = slots.size, speakers = slots + empty)
+    }
+
+    /** 音箱在「家庭」中改名后，跟随扫描到的新名字；用户自己起的名字不变。 */
+    fun withScannedNames(devices: List<AirplayDevice>): DualConfig {
+        val renamed = speakers.map { s ->
+            if (s.host.isBlank() || s.customName) return@map s
+            // 手动添加的设备没有扫描信息；两种服务的名字不同时以 _airplay 为准
+            val found = devices.filter { it.host == s.host && it.port == s.port && it.txt.isNotEmpty() }
+            val name = (found.firstOrNull { it.type.startsWith("_airplay") } ?: found.firstOrNull())?.name
+            if (name.isNullOrBlank()) s else s.copy(name = name)
+        }
+        return if (renamed == speakers) this else copy(speakers = renamed)
     }
 
     val isConfigured: Boolean
@@ -243,6 +256,9 @@ object CastController {
             listener = { devices ->
                 val prev = _state.value.devices.map { it.host to it.port }
                 _state.update { it.copy(devices = devices.sortedBy { d -> d.name }) }
+                val config = _state.value.dualConfig
+                val renamed = config.withScannedNames(devices)
+                if (renamed != config) updateDualConfig(renamed)
                 val now = _state.value.devices
                 for (d in now) {
                     if ((d.host to d.port) !in prev) {
@@ -315,7 +331,8 @@ object CastController {
                 val chName = prefs.getString("spk_${i}_channel", SpeakerChannel.STEREO.name) ?: SpeakerChannel.STEREO.name
                 val channel = runCatching { SpeakerChannel.valueOf(chName) }.getOrDefault(SpeakerChannel.STEREO)
                 val offset = prefs.getFloat("spk_${i}_offset", 0f).coerceAtMost(0f)
-                speakers.add(SpeakerItemConfig(displayName(name), host, port, channel, offset))
+                val customName = prefs.getBoolean("spk_${i}_custom_name", false)
+                speakers.add(SpeakerItemConfig(displayName(name), host, port, channel, offset, customName))
             } else {
                 when (i) {
                     0 -> {
@@ -607,6 +624,7 @@ object CastController {
         for (i in 0 until 4) {
             val spk = config.speakers.getOrElse(i) { SpeakerItemConfig("设备 ${i + 1}") }
             editor.putString("spk_${i}_name", spk.name)
+            editor.putBoolean("spk_${i}_custom_name", spk.customName)
             editor.putString("spk_${i}_host", spk.host)
             editor.putInt("spk_${i}_port", spk.port)
             editor.putString("spk_${i}_channel", spk.channel.name)
