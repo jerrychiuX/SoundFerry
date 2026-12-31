@@ -338,9 +338,9 @@ class CastService : Service() {
             device,
             KeystoreCredentialStore(this),
             object : RaopSender.Listener {
-                override fun requestPin(error: String?): String? {
-                    CastController.setStatus("等待输入 [${device.name}] 的 PIN...")
-                    return CastController.requestPin(device.name, error)
+                override fun requestPin(error: String?, password: Boolean): String? {
+                    CastController.setStatus("等待输入 [${device.name}] 的${if (password) "密码" else " PIN"}...")
+                    return CastController.requestPin(device.name, error, password)
                 }
 
                 override fun onState(state: RaopSender.State) {

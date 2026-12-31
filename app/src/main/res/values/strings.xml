@@ -273,4 +273,14 @@
     <string name="err_wifi_hint">Connect to the speaker’s Wi-Fi network, then cast again.</string>
     <string name="err_unreachable_vpn_hint">Check that the speaker is on and on the same Wi-Fi as your phone. If its IP address changed, choose it again. If it still fails, turn off your VPN or allow local network access in it.</string>
     <string name="ip_invalid">Use a format like 192.168.1.20</string>
+    <string name="connect_speaker">Connect</string>
+    <string name="err_password">The password wasn’t accepted</string>
+    <string name="err_password_hint">Check the speaker access password in the Home app, wait a moment, then try again</string>
+    <string name="err_password_timeout">The password wasn’t entered in time</string>
+    <string name="err_password_timeout_hint">Start casting again and enter the password within two minutes</string>
+    <string name="password_label">Password</string>
+    <string name="password_message">“%1$s” is password protected. Enter the password set for speaker access in the Home app. You usually only need to do this once.</string>
+    <string name="password_title">Enter speaker password</string>
+    <string name="password_wrong">Incorrect password. Try again.</string>
+    <string name="status_wait_password">Waiting for the password</string>
 </resources>

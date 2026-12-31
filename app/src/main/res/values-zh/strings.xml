@@ -273,4 +273,14 @@
     <string name="err_wifi_hint">连接到音箱所在的 Wi-Fi 后重新投送。</string>
     <string name="err_unreachable_vpn_hint">确认音箱已通电，并和手机在同一个 Wi-Fi；换过 IP 就重新选择它。仍连不上时，关闭 VPN，或在 VPN 中允许访问局域网。</string>
     <string name="ip_invalid">格式类似 192.168.1.20</string>
+    <string name="connect_speaker">连接</string>
+    <string name="err_password">密码没有通过</string>
+    <string name="err_password_hint">在「家庭」App 的扬声器访问设置中核对密码，等一会儿再试</string>
+    <string name="err_password_timeout">没有及时输入密码</string>
+    <string name="err_password_timeout_hint">重新开始投送，并在两分钟内输入密码</string>
+    <string name="password_label">密码</string>
+    <string name="password_message">「%1$s」设置了密码。请输入在「家庭」App 的扬声器访问设置中设定的密码，通常只需输入一次。</string>
+    <string name="password_title">输入音箱密码</string>
+    <string name="password_wrong">密码不正确，请重新输入</string>
+    <string name="status_wait_password">等待输入密码</string>
 </resources>

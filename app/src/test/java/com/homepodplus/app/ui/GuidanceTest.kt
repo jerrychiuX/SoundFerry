@@ -31,4 +31,11 @@ class GuidanceTest {
         assertEquals(com.homepodplus.app.R.string.err_share_ended, explainError("共享被系统结束")!!.title)
         assertEquals(ErrorAction.PERMISSION, explainError("没有附近设备权限")!!.action)
     }
+
+    @Test
+    fun explainsPasswordProblems() {
+        assertEquals(com.homepodplus.app.R.string.err_password, explainError("密码 多次未被接受，请稍后重试")!!.title)
+        assertEquals(com.homepodplus.app.R.string.err_password_timeout, explainError("等待输入密码超时")!!.title)
+        assertNull(explainError("已取消 密码 配对"))
+    }
 }

@@ -163,7 +163,7 @@ const val DEFAULT_START_VOLUME = 20f
 object CastController {
 
     /** [id] 每次请求都不同，用于清空上一次的输入。 */
-    data class PinPrompt(val id: Long, val deviceName: String, val error: String?)
+    data class PinPrompt(val id: Long, val deviceName: String, val error: String?, val password: Boolean = false)
 
     data class UiState(
         val discovering: Boolean = false,
@@ -539,15 +539,15 @@ object CastController {
     private var pendingPin: java.util.concurrent.CompletableFuture<String?>? = null
 
     /** 由会话线程调用，阻塞到用户提交、取消（返回 null）、超时或线程被中断。 */
-    fun requestPin(deviceName: String, error: String?): String? {
+    fun requestPin(deviceName: String, error: String?, password: Boolean): String? {
         val future = java.util.concurrent.CompletableFuture<String?>()
-        val prompt = PinPrompt(pinPromptIds.incrementAndGet(), deviceName, error)
+        val prompt = PinPrompt(pinPromptIds.incrementAndGet(), deviceName, error, password)
         pendingPin = future
         _state.update { it.copy(pinPrompt = prompt) }
         try {
             return future.get(PIN_TIMEOUT_SECONDS, java.util.concurrent.TimeUnit.SECONDS)
         } catch (e: java.util.concurrent.TimeoutException) {
-            throw java.io.IOException("等待输入 PIN 超时")
+            throw java.io.IOException(if (password) "等待输入密码超时" else "等待输入 PIN 超时")
         } finally {
             _state.update { if (it.pinPrompt?.id == prompt.id) it.copy(pinPrompt = null) else it }
         }

@@ -119,7 +119,8 @@ fun HomeScreen(
                 Text(
                     text = when {
                         ui.connected -> stringResource(R.string.status_casting)
-                        busy && ui.pinPrompt != null -> stringResource(R.string.status_wait_pin)
+                        busy && ui.pinPrompt != null ->
+                            stringResource(if (ui.pinPrompt.password) R.string.status_wait_password else R.string.status_wait_pin)
                         busy -> stringResource(R.string.status_connecting)
                         configured -> stringResource(R.string.status_ready)
                         else -> stringResource(R.string.no_speaker_hint)

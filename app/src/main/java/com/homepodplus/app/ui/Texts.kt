@@ -63,6 +63,8 @@ fun explainError(reason: String?, ready: Readiness = Readiness()): ErrorText? {
         has("附近设备权限", "EPERM", "not permitted") ->
             ErrorText(R.string.scan_permission, R.string.err_permission_hint, ErrorAction.PERMISSION)
         has("过于频繁", "次数过多") -> ErrorText(R.string.err_attempts, R.string.err_attempts_hint)
+        has("密码超时") -> ErrorText(R.string.err_password_timeout, R.string.err_password_timeout_hint)
+        has("密码") -> ErrorText(R.string.err_password, R.string.err_password_hint)
         has("PIN 超时") -> ErrorText(R.string.err_pin_timeout, R.string.err_pin_timeout_hint)
         has("PIN") -> ErrorText(R.string.err_pin, R.string.err_pin_hint)
         has("无法捕获系统音频", "屏幕捕获会话") -> ErrorText(R.string.err_capture, R.string.err_capture_hint)

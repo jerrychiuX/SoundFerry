@@ -38,6 +38,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
@@ -52,35 +54,37 @@ import kotlinx.coroutines.delay
 @Composable
 fun PinDialog(prompt: CastController.PinPrompt) {
     val view = LocalView.current
+    val password = prompt.password
     var pin by remember(prompt.id) { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = { CastController.answerPin(null) },
         // 点到弹窗外不应中断配对
         properties = DialogProperties(dismissOnClickOutside = false),
-        title = { Text(stringResource(R.string.pin_title)) },
+        title = { Text(stringResource(if (password) R.string.password_title else R.string.pin_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(stringResource(R.string.pin_message, prompt.deviceName))
+                Text(stringResource(if (password) R.string.password_message else R.string.pin_message, prompt.deviceName))
                 OutlinedTextField(
                     value = pin,
-                    onValueChange = { v -> pin = v.filter { it in '0'..'9' }.take(8) },
-                    label = { Text("PIN") },
+                    onValueChange = { v -> pin = if (password) v else v.filter { it in '0'..'9' }.take(8) },
+                    label = { Text(stringResource(if (password) R.string.password_label else R.string.pin_label)) },
                     singleLine = true,
                     isError = prompt.error != null,
-                    supportingText = prompt.error?.let { { Text(stringResource(R.string.pin_wrong)) } },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    supportingText = prompt.error?.let { { Text(stringResource(if (password) R.string.password_wrong else R.string.pin_wrong)) } },
+                    visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
+                    keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else KeyboardType.NumberPassword),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
         },
         confirmButton = {
             Button(
-                enabled = pin.length >= 4,
+                enabled = if (password) pin.isNotEmpty() else pin.length >= 4,
                 onClick = {
                     AppHaptics.confirm(view)
                     CastController.answerPin(pin)
                 }
-            ) { Text(stringResource(R.string.pair)) }
+            ) { Text(stringResource(if (password) R.string.connect_speaker else R.string.pair)) }
         },
         dismissButton = { TextButton(onClick = { CastController.answerPin(null) }) { Text(stringResource(R.string.cancel)) } }
     )

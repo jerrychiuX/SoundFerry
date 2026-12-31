@@ -17,24 +17,37 @@ import javax.crypto.spec.GCMParameterSpec
 class KeystoreCredentialStore(context: Context) : HapCredentialStore {
     private val prefs = context.applicationContext
         .getSharedPreferences("airplay_credentials", Context.MODE_PRIVATE)
+    private val passwords = context.applicationContext
+        .getSharedPreferences("airplay_passwords", Context.MODE_PRIVATE)
 
     override fun isEmpty(): Boolean = prefs.all.isEmpty()
 
     /** 无法解密时（例如从备份恢复到新手机）视为未配对。 */
-    override fun find(accessoryId: ByteArray): HapCredentials? = runCatching {
-        val raw = Base64.decode(prefs.getString(AirplayCrypto.toHex(accessoryId), null)!!, Base64.NO_WRAP)
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, raw, 0, IV_SIZE))
-        HapCredentials.decode(cipher.doFinal(raw, IV_SIZE, raw.size - IV_SIZE))
-    }.getOrNull()
+    override fun find(accessoryId: ByteArray): HapCredentials? =
+        decrypt(prefs.getString(AirplayCrypto.toHex(accessoryId), null))?.let { HapCredentials.decode(it) }
 
     override fun save(credentials: HapCredentials) {
+        prefs.edit().putString(AirplayCrypto.toHex(credentials.accessoryId), encrypt(credentials.encode())).apply()
+    }
+
+    override fun findPassword(deviceId: String): String? =
+        decrypt(passwords.getString(deviceId, null))?.toString(Charsets.UTF_8)
+
+    override fun savePassword(deviceId: String, password: String) {
+        passwords.edit().putString(deviceId, encrypt(password.toByteArray(Charsets.UTF_8))).apply()
+    }
+
+    private fun decrypt(text: String?): ByteArray? = runCatching {
+        val raw = Base64.decode(text!!, Base64.NO_WRAP)
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, raw, 0, IV_SIZE))
+        cipher.doFinal(raw, IV_SIZE, raw.size - IV_SIZE)
+    }.getOrNull()
+
+    private fun encrypt(data: ByteArray): String {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key())
-        val raw = cipher.iv + cipher.doFinal(credentials.encode())
-        prefs.edit()
-            .putString(AirplayCrypto.toHex(credentials.accessoryId), Base64.encodeToString(raw, Base64.NO_WRAP))
-            .apply()
+        return Base64.encodeToString(cipher.iv + cipher.doFinal(data), Base64.NO_WRAP)
     }
 
     private fun key(): SecretKey = synchronized(LOCK) {

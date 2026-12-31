@@ -36,10 +36,27 @@ interface HapCredentialStore {
     fun isEmpty(): Boolean
     fun find(accessoryId: ByteArray): HapCredentials?
     fun save(credentials: HapCredentials)
+
+    /** 「家庭」中设置的密码；每次连接都要用，按设备标识保存。 */
+    fun findPassword(deviceId: String): String?
+    fun savePassword(deviceId: String, password: String)
 }
 
 /** 设备要求先完成一次性配对（HTTP 470）。 */
 class PairingRequiredException(message: String) : IOException(message)
+
+/** 设备在「家庭」中设置了密码，默认的瞬时配对不会被接受。 */
+class PasswordRequiredException(message: String) : IOException(message)
+
+/** 输入或保存的密码不正确。 */
+class WrongPasswordException(message: String) : IOException(message)
+
+/** 从 /info 的 statusFlags 判断是否只能用密码配对；同时要求屏幕 PIN 时以 PIN 为准。 */
+fun needsPassword(info: ByteArray): Boolean {
+    val pairs = (Bplist.decode(info) as? PValue.DictV)?.pairs?.toMap() ?: return false
+    val flags = (pairs["statusFlags"] as? PValue.IntV)?.v ?: return false
+    return flags and 0x80L != 0L && flags and 0x208L == 0L
+}
 
 /** 设备明确拒绝了配对或凭据；网络错误不属于此类。 */
 class PairingRejectedException(message: String, val wrongPin: Boolean = false) : IOException(message)
@@ -59,11 +76,16 @@ class HapPairing(private val transport: Transport) {
     private var salt = ByteArray(0)
     private var serverPublic = ByteArray(0)
 
-    /** 让设备在屏幕上显示 PIN。之后必须在同一条连接上调用 [finishSetup]。 */
-    fun startSetup() {
-        val start = transport.post("/pair-pin-start", ByteArray(0))
-        if (start.code !in 200..299) {
-            throw PairingRejectedException("/pair-pin-start 返回 HTTP ${start.code}")
+    /**
+     * 开始配对，[showPin] 让设备在屏幕上显示 PIN；用密码配对时不需要。
+     * 之后必须在同一条连接上调用 [finishSetup]。
+     */
+    fun startSetup(showPin: Boolean = true) {
+        if (showPin) {
+            val start = transport.post("/pair-pin-start", ByteArray(0))
+            if (start.code !in 200..299) {
+                throw PairingRejectedException("/pair-pin-start 返回 HTTP ${start.code}")
+            }
         }
         val m2 = exchange(
             "/pair-setup", "M1",

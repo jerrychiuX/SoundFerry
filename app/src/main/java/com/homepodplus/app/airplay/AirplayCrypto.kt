@@ -251,7 +251,7 @@ object AirplayCrypto {
             val k = BigInteger(1, hashTwoPadded(SRP_N, SRP_G))
             val u = BigInteger(1, hashTwoPadded(A!!, B!!))
 
-            val inner = "Pair-Setup:$password".toByteArray(Charsets.US_ASCII)
+            val inner = "Pair-Setup:$password".toByteArray(Charsets.UTF_8)
             val x = BigInteger(1, sha512(concat(salt, sha512(inner))))
 
             val gx = SRP_G.modPow(x, SRP_N)

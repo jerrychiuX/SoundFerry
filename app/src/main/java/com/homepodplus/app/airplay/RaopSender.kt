@@ -41,8 +41,8 @@ class RaopSender(
         fun onStarted()
         fun onStopped(reason: String?)
 
-        /** 阻塞等待用户输入设备屏幕上的 PIN；用户取消时返回 null。 */
-        fun requestPin(error: String?): String?
+        /** 阻塞等待用户输入屏幕上的 PIN，或「家庭」中设置的密码（[password]）；用户取消时返回 null。 */
+        fun requestPin(error: String?, password: Boolean): String?
     }
 
     enum class State { IDLE, CONNECTING, PAIRING, HANDSHAKE, STREAMING, STOPPING }
@@ -158,6 +158,11 @@ class RaopSender(
     private var eventFrameCount = 0
     private var audioKey = ByteArray(0)
     private var audioNonce = 0L
+
+    // 音箱设了密码时使用
+    private var deviceId = device.host
+    private var password: String? = null
+    private var digest: DigestAuth? = null
     private var encryptAudio = false
 
     // Stream state
@@ -468,12 +473,24 @@ class RaopSender(
         airplay2 = true
         ap1FallbackAllowed = true
         try {
-            pairTransient()
-        } catch (e: PairingRequiredException) {
-            listener.onLog("${e.message}，改用一次性 PIN 配对")
+            try {
+                checkPassword()
+                pairTransient()
+            } catch (e: PairingRequiredException) {
+                listener.onLog("${e.message}，改用一次性 PIN 配对")
+                ap1FallbackAllowed = false
+                pairWithCredentials()
+            }
+            openAp2Session()
+        } catch (e: PasswordRequiredException) {
+            listener.onLog("${e.message}，改用密码连接")
             ap1FallbackAllowed = false
-            pairWithCredentials()
+            connectWithPassword()
         }
+        startStreaming()
+    }
+
+    private fun openAp2Session() {
         controlEncrypted = true
         setState(State.HANDSHAKE)
         listener.onLog("配对完成，开始 AirPlay 2 会话")
@@ -482,7 +499,45 @@ class RaopSender(
         openEventChannel()
         ap2Record()
         ap2SetupStream()
-        startStreaming()
+    }
+
+    /** 密码在配对和建立会话时都要用；先用保存的，不对再请用户输入。 */
+    private fun connectWithPassword() {
+        val saved = credentialStore.findPassword(deviceId)
+        password = saved
+        var error: String? = null
+        repeat(MAX_PIN_ATTEMPTS) {
+            val current = password ?: askPassword(error).also { password = it }
+            try {
+                pairWithCredentials(current)
+                openAp2Session()
+                if (current != saved) {
+                    try {
+                        credentialStore.savePassword(deviceId, current)
+                    } catch (e: Exception) {
+                        listener.onLog("密码保存失败，下次需重新输入: ${e.message}")
+                    }
+                }
+                return
+            } catch (e: WrongPasswordException) {
+                listener.onLog("密码未被接受: ${e.message}")
+                password = null
+                error = "密码不正确"
+            }
+        }
+        throw IOException("密码多次未被接受，请稍后重试")
+    }
+
+    private fun askPassword(error: String?): String {
+        // 等待输入时不占用连接，之后会重新连接
+        closeAll()
+        listener.onLog("请输入「家庭」中设置的密码")
+        pinLock.lockInterruptibly()
+        try {
+            return listener.requestPin(error, true) ?: throw IOException("已取消密码输入")
+        } finally {
+            pinLock.unlock()
+        }
     }
 
     private fun runAp1() {
@@ -612,6 +667,7 @@ class RaopSender(
         audioNonce = 0
         encBytesReceived = 0
         controlEncrypted = false
+        digest = null
         ctrlSendCtr = 0
         ctrlRecvCtr = 0
         eventSendCtr = 0
@@ -661,6 +717,15 @@ class RaopSender(
         listener.onLog("本机地址: socket=$sockLocal, 选定=$preferredLocalIp")
     }
 
+    /** 先看设备是否要求密码，避免用默认 PIN 白试一次而触发限制。 */
+    private fun checkPassword() {
+        val info = sendAp2("GET", "/info", null, ByteArray(0))
+        if (info.code !in 200..299) return
+        val pairs = (Bplist.decode(info.body) as? PValue.DictV)?.pairs?.toMap()
+        (pairs?.get("deviceID") as? PValue.StrV)?.let { deviceId = it.s }
+        if (needsPassword(info.body)) throw PasswordRequiredException("设备要求密码")
+    }
+
     private fun pairTransient() {
         setState(State.PAIRING)
         listener.onLog("POST /pair-setup (M1, transient)")
@@ -693,6 +758,7 @@ class RaopSender(
         resp = httpPost("/pair-setup", "application/octet-stream", m3)
         checkCode(resp, "/pair-setup M3")
         val m4 = Tlv8.decode(resp.body)
+        if (m4[Tlv8.ERROR]?.firstOrNull()?.toInt() == 2) throw PasswordRequiredException("设备不接受默认 PIN (error=2)")
         if (m4.containsKey(Tlv8.ERROR)) throw IOException("配对 PIN 未被接受 (error=${m4[Tlv8.ERROR]?.firstOrNull()})")
         val serverProof = m4[Tlv8.PROOF] ?: throw IOException("配对响应缺少服务端证明 M2")
         if (!srp.verifyServerProof(serverProof)) throw IOException("服务端 SRP 证明校验失败")
@@ -701,8 +767,8 @@ class RaopSender(
         listener.onLog("瞬时配对成功 (M4)")
     }
 
-    /** 优先使用已保存的凭据；没有或已失效时请用户输入 PIN 重新配对。 */
-    private fun pairWithCredentials() {
+    /** 优先使用已保存的凭据；没有或已失效时用 [password] 重新配对，没有密码则请用户输入 PIN。 */
+    private fun pairWithCredentials(password: String? = null) {
         if (!credentialStore.isEmpty()) {
             reconnectForPairing()
             try {
@@ -713,17 +779,28 @@ class RaopSender(
                 listener.onLog("已保存的凭据不可用: ${e.message}")
             }
         }
-        pinLock.lockInterruptibly()
-        val credentials = try {
-            pairWithPin()
-        } finally {
-            pinLock.unlock()
+        val credentials = if (password != null) {
+            reconnectForPairing()
+            val pairing = hapPairing()
+            try {
+                pairing.startSetup(showPin = false)
+                pairing.finishSetup(password, CLIENT_NAME)
+            } catch (e: PairingRejectedException) {
+                throw if (e.wrongPin) WrongPasswordException(e.message ?: "") else e
+            }
+        } else {
+            pinLock.lockInterruptibly()
+            try {
+                pairWithPin()
+            } finally {
+                pinLock.unlock()
+            }
         }
-        listener.onLog("PIN 配对成功")
+        listener.onLog(if (password != null) "密码配对成功" else "PIN 配对成功")
         try {
             credentialStore.save(credentials)
         } catch (e: Exception) {
-            listener.onLog("配对凭据保存失败，下次需重新输入 PIN: ${e.message}")
+            listener.onLog("配对凭据保存失败，下次需重新输入: ${e.message}")
         }
         reconnectForPairing()
         applySessionKeys(hapPairing().verify { credentials })
@@ -737,7 +814,7 @@ class RaopSender(
             val pairing = hapPairing()
             pairing.startSetup()
             listener.onLog("请输入设备屏幕上显示的 PIN")
-            val pin = listener.requestPin(error) ?: throw IOException("已取消 PIN 配对")
+            val pin = listener.requestPin(error, false) ?: throw IOException("已取消 PIN 配对")
             try {
                 return pairing.finishSetup(pin, CLIENT_NAME)
             } catch (e: PairingRejectedException) {
@@ -792,15 +869,27 @@ class RaopSender(
             try {
                 val body = if (v.minimalBody) sessionSetupBodyMinimal() else sessionSetupBody()
                 listener.onLog("SETUP session 尝试[${v.label}] ${v.uri} (${body.size} bytes)")
-                val resp = sendAp2(
+                fun send() = sendAp2(
                     "SETUP", v.uri, "application/x-apple-binary-plist", body,
                     streamId = v.streamId, hkp = v.hkp, timeoutMs = 4000
                 )
+                var resp = send()
+                if (resp.code == 401) {
+                    val current = password ?: throw PasswordRequiredException("设备要求密码 (HTTP 401)")
+                    digest = DigestAuth.parse(resp.headers["www-authenticate"], current)
+                        ?: throw IOException("不支持设备要求的密码认证方式")
+                    resp = send()
+                    if (resp.code == 401) throw WrongPasswordException("HTTP 401")
+                }
                 checkCode(resp, "SETUP session [${v.label}]")
                 val root = Bplist.decode(resp.body) as? PValue.DictV
                 eventPort = (root?.pairs?.firstOrNull { it.first == "eventPort" }?.second as? PValue.IntV)?.v?.toInt() ?: 0
                 listener.onLog("SETUP session ok [${v.label}], eventPort=$eventPort")
                 return
+            } catch (e: PasswordRequiredException) {
+                throw e
+            } catch (e: WrongPasswordException) {
+                throw e
             } catch (e: SocketTimeoutException) {
                 listener.onLog("SETUP [${v.label}] 无响应，连接已错位，回退 AirPlay 1")
                 throw IOException("SETUP session 无响应", e)
@@ -1027,6 +1116,7 @@ class RaopSender(
         sb.append("X-Apple-Client-Name: $CLIENT_NAME\r\n")
         if (streamId) sb.append("X-Apple-StreamID: 1\r\n")
         if (hkp != null) sb.append("X-Apple-HKP: $hkp\r\n")
+        digest?.let { sb.append("Authorization: ${it.header(method, uri)}\r\n") }
         for ((k, v) in extra) sb.append("$k: $v\r\n")
         if (contentType != null) sb.append("Content-Type: $contentType\r\n")
         if (body.isNotEmpty()) sb.append("Content-Length: ${body.size}\r\n")

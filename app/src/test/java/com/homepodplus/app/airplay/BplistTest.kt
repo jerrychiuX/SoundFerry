@@ -32,4 +32,14 @@ class BplistTest {
     fun decodeRejectsTruncated() {
         assertNull(Bplist.decode(byteArrayOf(0, 1, 2)))
     }
+
+    @Test
+    fun readsPasswordFlag() {
+        fun info(flags: Long) = Bplist.encode(PValue.DictV(listOf("statusFlags" to PValue.IntV(flags))))
+        assertTrue(needsPassword(info(0x484)))
+        assertFalse(needsPassword(info(0x604)))
+        assertFalse(needsPassword(info(0x4)))
+        assertFalse(needsPassword(info(0x284)))
+        assertFalse(needsPassword(ByteArray(0)))
+    }
 }
