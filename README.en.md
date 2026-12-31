@@ -10,7 +10,7 @@ Requires Android 10 or later. No root needed.
 
 - **Up to 4 speakers at once**: set each one to stereo, left or right, with volume linked to the main speaker.
 - **Switch speakers while casting**, without stopping or granting permission again.
-- **PIN pairing** for devices that show a code on screen. You only do it once.
+- **PINs and passwords** for devices that show a code on screen and speakers with a password. You only enter them once.
 - **Four latency modes**, from a very stable 2 s to an adjustable 80–240 ms. Measure your network first to pick one.
 - **Handy controls**: phone volume keys, notification and Quick Settings tile. The phone is muted while casting, and playback pauses on disconnect.
 - **Weak Wi-Fi options**: duplicate audio packets, lossless ALAC compression, scheduled reconnect.
@@ -24,13 +24,13 @@ Requires Android 10 or later. No root needed.
 2. Connect the phone and speaker to the same Wi-Fi network, open the app, and allow access to nearby devices.
 3. Tap **Choose speaker** and select your speakers. The first one is the main speaker.
 4. Tap **Start casting** and allow screen sharing. Only audio is used; the picture is never sent.
-5. If the speaker shows a PIN, enter it on the phone.
+5. If the speaker shows a PIN or has a password, enter it on the phone.
 
 ## Troubleshooting
 
 **Speaker not found**: make sure both devices are on the same subnet, turn off AP isolation on the router, and allow multicast. You can also enter the IP address by hand; the port is usually 7000.
 
-**The speaker refused the connection**: in the Home app on your iPhone, go to More → Home Settings → Speakers & TV, allow anyone on the same network, and turn off the password.
+**The speaker refused the connection**: in the Home app on your iPhone, go to More → Home Settings → Speakers & TV, and allow anyone on the same network.
 
 **Noise after hours of playback**: turn on scheduled reconnect under Settings → Advanced.
 
