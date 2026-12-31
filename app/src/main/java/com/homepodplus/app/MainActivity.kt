@@ -115,7 +115,7 @@ class MainActivity : ComponentActivity() {
         if (!intent.getBooleanExtra("auto_start", false)) return
         val state = CastController.state.value
         if (state.streaming || !state.dualConfig.isConfigured) return
-        CastController.setVolume(state.dualConfig.defaultVolume)
+        CastController.setVolume(minOf(state.volume, state.dualConfig.defaultVolume))
         startCast()
     }
 

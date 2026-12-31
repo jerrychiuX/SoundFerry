@@ -312,8 +312,12 @@ private fun PlaybackPage(ui: CastController.UiState, onNavigate: (SettingsPage) 
                 stringResource(R.string.volume_keys), stringResource(R.string.volume_keys_hint), config.hardwareVolControl
             ) { on -> CastController.editConfig { it.copy(hardwareVolControl = on) } },
             sliderRow(
-                stringResource(R.string.tile_volume), config.defaultVolume, 0f..100f, { "$it%" }
-            ) { v -> CastController.editConfig { it.copy(defaultVolume = v) } }
+                stringResource(R.string.start_volume), config.defaultVolume, 0f..100f, { "$it%" },
+                subtitle = stringResource(R.string.start_volume_hint)
+            ) { v ->
+                CastController.editConfig { it.copy(defaultVolume = v) }
+                if (!ui.streaming) CastController.setVolume(v)
+            }
         )
     )
     SettingsGroup(

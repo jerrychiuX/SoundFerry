@@ -67,9 +67,7 @@ class CastService : Service() {
     @Volatile private var savedPhoneVolume = -1
     private var audioMgr: AudioManager? = null
     private val uiHandler = Handler(Looper.getMainLooper())
-    @Volatile private var volAnchor = 0     // 0=绝对静音，1=按键操作窗口内
-    @Volatile private var volLast = 0       // 上次检测到的系统音量级数
-    @Volatile private var volActiveAt = 0L  // 最后一次物理按键活动时间戳
+    private var remoteVolume: RemoteVolume? = null
 
     // 左右声道分离缓冲区（复用 ShortArray，消除音频高频推流 GC 开销）
     private var splitLeftBuf = ShortArray(0)
@@ -80,53 +78,43 @@ class CastService : Service() {
     @Volatile private var hasPushedFirstFrame = false
 
     // 观察 CastController 状态刷新通知
-    private var serviceScope: CoroutineScope? = null
+    @Volatile private var serviceScope: CoroutineScope? = null
 
+    /** 投送时手机外放保持静音；个别情况下音量键仍会落到手机媒体音量上，这里转成一次音箱音量调节。 */
     private val volPoller = object : Runnable {
         override fun run() {
-            if (!stopping && activeSenders.isNotEmpty()) {
-                val am = audioMgr
-                if (am != null) {
-                    try {
-                        val hwEnabled = CastController.state.value.dualConfig.hardwareVolControl
-                        val idx = am.getStreamVolume(AudioManager.STREAM_MUSIC)
-                        if (hwEnabled) {
-                            if (idx != volLast) {
-                                handleSystemVolume(am, idx)
-                            }
-                            // 超过 2 秒未按物理音量键，将手机外放拉回绝对静音 (0)
-                            if (volAnchor == 1 && SystemClock.uptimeMillis() - volActiveAt > 2000L) {
-                                am.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0)
-                                volAnchor = 0
-                                volLast = 0
-                            }
-                        } else {
-                            // 关闭物理键联动时：不联动 HomePod 音量，同时若误触侧边键拉回静音 0
-                            if (idx != 0) {
-                                am.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0)
-                            }
-                            volAnchor = 0
-                            volLast = 0
-                        }
-                    } catch (_: Exception) {}
+            if (stopping || activeSenders.isEmpty()) return
+            val am = audioMgr
+            try {
+                if (am != null && am.getStreamVolume(AudioManager.STREAM_MUSIC) != 0) {
+                    am.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0)
+                    if (CastController.state.value.dualConfig.hardwareVolControl) {
+                        CastController.setVolume(CastController.state.value.volume + RemoteVolume.STEP)
+                        remoteVolume?.claim()
+                    }
                 }
-                uiHandler.postDelayed(this, 100)
-            }
+            } catch (_: Exception) {}
+            uiHandler.postDelayed(this, 100)
         }
     }
 
-    private fun handleSystemVolume(am: AudioManager, index: Int) {
-        val dir = if (index > volLast) 1 else -1
-        volLast = index
-        if (dir > 0 && volAnchor == 0) volAnchor = 1
-        volActiveAt = SystemClock.uptimeMillis()
-        val curVol = CastController.state.value.volume
-        val newVol = (curVol + dir * 10f).coerceIn(0f, 100f)
-        CastController.setVolume(newVol)
-        try {
-            am.setStreamVolume(AudioManager.STREAM_MUSIC, volAnchor, 0)
-        } catch (_: Exception) {}
-        volLast = volAnchor
+    @Synchronized
+    private fun syncRemoteVolume(st: CastController.UiState) {
+        if (serviceScope == null) return
+        if (st.connected && st.dualConfig.hardwareVolControl) {
+            val remote = remoteVolume ?: RemoteVolume(this).also { remoteVolume = it }
+            remote.start()
+            remote.update(st.volume)
+        } else {
+            remoteVolume?.stop()
+        }
+    }
+
+    /** 收尾可能发生在网络线程上，加锁避免会话被重新建出来。 */
+    @Synchronized
+    private fun releaseRemoteVolume() {
+        remoteVolume?.stop()
+        remoteVolume = null
     }
 
     private fun muteSpeaker() {
@@ -139,8 +127,6 @@ class CastService : Service() {
                 am.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0)
             } catch (_: Exception) {}
         }
-        volAnchor = 0
-        volLast = 0
         uiHandler.removeCallbacks(volPoller)
         uiHandler.postDelayed(volPoller, 100)
     }
@@ -265,6 +251,7 @@ class CastService : Service() {
         serviceScope = scope
         scope.launch {
             CastController.state.collect { st ->
+                    if (!stopping) syncRemoteVolume(st)
                 if (st.streaming && !stopping) {
                     updateLiveNotification()
                 }
@@ -439,6 +426,7 @@ class CastService : Service() {
             customLatencyMs = CastController.state.value.customLatencyMs
             robustMode = CastController.state.value.robustMode
             alacOn = CastController.state.value.alacOn
+            initialVolumePct = CastController.state.value.let { it.dualConfig.calculateVolume(index, it.volume) }.toDouble()
         }
     }
 
@@ -522,6 +510,10 @@ class CastService : Service() {
     }
 
     private fun cleanup() {
+        serviceScope?.cancel()
+        serviceScope = null
+        // 先让出会话，暂停键才能发到音乐应用
+        releaseRemoteVolume()
         pauseMediaPlayback()
         val dur = streamingSeconds
         streamingSeconds = 0L
@@ -531,8 +523,6 @@ class CastService : Service() {
         startedStates = BooleanArray(0)
         hasCapturedPcm = false
         hasPushedFirstFrame = false
-        serviceScope?.cancel()
-        serviceScope = null
         unmuteSpeaker()
         stopTestTone()
         for (snd in activeSenders) {

@@ -172,6 +172,8 @@ class RaopSender(
     private var framesSent = 0L
     private var seq = 0
     private var firstAudio = true
+    /** 连接建立时直接使用的音量，避免先按默认值出声再跳变。 */
+    @Volatile var initialVolumePct = 20.0
     private var pendingVolumeDb = -1000.0
     private var lastVolumeSentAt = 0L
     private var volumeDirty = false
@@ -928,8 +930,7 @@ class RaopSender(
         }
         sendSyncPacket(true)
         synchronized(volumeLock) {
-            // Default to 25% on a fresh connection so users are not startled.
-            if (pendingVolumeDb <= -999.0) pendingVolumeDb = pctToDbfs(25.0)
+            if (pendingVolumeDb <= -999.0) pendingVolumeDb = pctToDbfs(initialVolumePct)
             volumeDirty = true
         }
         flushVolume()

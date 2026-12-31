@@ -116,8 +116,9 @@
     <string name="target_latency_hint">出现爆音时调高一些</string>
     <string name="measure_link">测一下网络适合多低的延迟</string>
     <string name="volume_keys">用手机音量键调节音箱</string>
-    <string name="volume_keys_hint" formatted="false">投送时每按一次调整 10%</string>
-    <string name="tile_volume">从快捷开关启动时的音量</string>
+    <string name="volume_keys_hint" formatted="false">投送时每按一次调整 5%，系统音量条显示音箱音量</string>
+    <string name="start_volume">开始投送时的音量</string>
+    <string name="start_volume_hint">每次停止后，音量会回到不高于这个值</string>
     <string name="notification">通知</string>
     <string name="notif_volume">在通知栏控制音量</string>
     <string name="notif_volume_hint">投送时显示当前音量和调节按钮</string>

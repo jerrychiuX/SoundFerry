@@ -116,8 +116,9 @@
     <string name="target_latency_hint">Raise it if you hear crackling</string>
     <string name="measure_link">Find the lowest latency for your network</string>
     <string name="volume_keys">Use phone volume keys</string>
-    <string name="volume_keys_hint" formatted="false">Each press changes the speaker by 10% while casting</string>
-    <string name="tile_volume">Volume when started from Quick Settings</string>
+    <string name="volume_keys_hint" formatted="false">Each press changes the speaker by 5% while casting, and the system volume bar shows it</string>
+    <string name="start_volume">Volume when casting starts</string>
+    <string name="start_volume_hint">After you stop, the volume returns to this level or lower</string>
     <string name="notification">Notification</string>
     <string name="notif_volume">Volume controls in notification</string>
     <string name="notif_volume_hint">Shows the current volume and buttons while casting</string>

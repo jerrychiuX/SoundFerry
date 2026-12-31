@@ -54,7 +54,7 @@ data class DualConfig(
         SpeakerItemConfig(name = "设备 4", host = "", port = 7000, channel = SpeakerChannel.STEREO, volumeOffset = 0f)
     ),
     val offsetMode: VolumeOffsetMode = VolumeOffsetMode.FIXED,
-    val defaultVolume: Float = 50f,
+    val defaultVolume: Float = DEFAULT_START_VOLUME,
     val hardwareVolControl: Boolean = true, // 物理音量按键联动调节开关
     val showPersistentNotification: Boolean = true, // 通知栏常驻实时控制开关
     val autoReconnectEnabled: Boolean = false, // 定时自动重连开关（预防长时间播放破音）
@@ -70,7 +70,7 @@ data class DualConfig(
         speaker2Port: Int = 7000,
         offsetMode: VolumeOffsetMode = VolumeOffsetMode.FIXED,
         offsetValue: Float = 0f,
-        defaultVolume: Float = 50f,
+        defaultVolume: Float = DEFAULT_START_VOLUME,
         channelMode: ChannelMode = ChannelMode.STEREO,
         leftSpeaker: LeftSpeakerAssignment = LeftSpeakerAssignment.SPEAKER1_LEFT,
         hardwareVolControl: Boolean = true,
@@ -155,6 +155,9 @@ data class DualConfig(
 
 const val MAX_SPEAKERS = 4
 
+/** 起始音量默认偏低，避免刚连上时突然很响。 */
+const val DEFAULT_START_VOLUME = 20f
+
 /** App-wide state shared between the UI and the casting service. */
 @SuppressLint("StaticFieldLeak") // stores only applicationContext
 object CastController {
@@ -176,7 +179,7 @@ object CastController {
         val alacOn: Boolean = true,
         val status: String = "未连接",
         val logs: List<String> = emptyList(),
-        val volume: Float = 50f,
+        val volume: Float = DEFAULT_START_VOLUME,
         val dualConfig: DualConfig = DualConfig(),
         val accessDeniedAlert: Boolean = false,
         val pinPrompt: PinPrompt? = null,
@@ -212,7 +215,7 @@ object CastController {
     private const val KEY_VOLUME = "volume"
     private const val KEY_DEVICE_COUNT = "device_count"
     private const val KEY_OFFSET_MODE = "offset_mode"
-    private const val KEY_DEF_VOLUME = "default_volume"
+    private const val KEY_DEF_VOLUME = "start_volume"
     private const val KEY_HARDWARE_VOL = "hardware_vol_control"
     private const val KEY_PERSISTENT_NOTIF = "persistent_notif"
     private const val KEY_AUTO_RECONNECT_ENABLED = "auto_reconnect_enabled"
@@ -288,11 +291,11 @@ object CastController {
         val customLatency = prefs.getInt(KEY_CUSTOM_LATENCY, 140).coerceIn(80, 240)
         val robust = prefs.getBoolean(KEY_ROBUST, false)
         val alacOn = prefs.getBoolean(KEY_ALAC, true)
-        val volume = prefs.getFloat(KEY_VOLUME, 50f).coerceIn(0f, 100f)
         val deviceCount = prefs.getInt(KEY_DEVICE_COUNT, 2).coerceIn(1, 4)
         val offModeName = prefs.getString(KEY_OFFSET_MODE, VolumeOffsetMode.FIXED.name) ?: VolumeOffsetMode.FIXED.name
         val offMode = runCatching { VolumeOffsetMode.valueOf(offModeName) }.getOrDefault(VolumeOffsetMode.FIXED)
-        val defVol = prefs.getFloat(KEY_DEF_VOLUME, 50f)
+        val defVol = prefs.getFloat(KEY_DEF_VOLUME, DEFAULT_START_VOLUME)
+        val volume = prefs.getFloat(KEY_VOLUME, defVol).coerceIn(0f, defVol)
         val hwVol = prefs.getBoolean(KEY_HARDWARE_VOL, true)
         val showNotif = prefs.getBoolean(KEY_PERSISTENT_NOTIF, true)
         val autoReconnect = prefs.getBoolean(KEY_AUTO_RECONNECT_ENABLED, false)
@@ -349,7 +352,8 @@ object CastController {
                 customLatencyMs = customLatency,
                 robustMode = robust,
                 alacOn = alacOn,
-                volume = volume,
+                // 投送中重建界面时不能改动正在使用的音量
+                volume = if (it.streaming) it.volume else volume,
                 dualConfig = dualConfig,
                 lastDurationSeconds = lastDuration
             )
@@ -494,6 +498,8 @@ object CastController {
                 status = reason ?: "未投送",
                 connected = false,
                 testToneOn = false,
+                // 下次开始时不超过设定的起始音量
+                volume = it.volume.coerceAtMost(it.dualConfig.defaultVolume),
                 // 清理流程会再以 null 调用一次，不能覆盖真正的失败原因
                 lastError = reason ?: it.lastError,
                 logs = it.logs + (reason?.let { r -> "已断开: $r" } ?: "已断开"),
