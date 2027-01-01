@@ -171,7 +171,6 @@ fun SpeakerPickerSheet(
                         supportingContent = {
                             val state = when {
                                 (d.host to d.port) !in online -> stringResource(R.string.speaker_offline, d.host)
-                                order == 0 && picked.size > 1 -> stringResource(R.string.speaker_main, d.host)
                                 else -> listOfNotNull(model, d.host).joinToString(" · ")
                             }
                             Text(state)

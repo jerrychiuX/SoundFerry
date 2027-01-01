@@ -24,7 +24,7 @@ class DualConfigTest {
     }
 
     @Test
-    fun selectionKeepsTuningButMasterHasNoOffset() {
+    fun selectionKeepsTuning() {
         val tuned = DualConfig(deviceCount = 1).withSelection(listOf(speaker(1), speaker(2)))
             .let { c -> c.copy(speakers = c.speakers.mapIndexed { i, s ->
                 if (i == 1) s.copy(channel = SpeakerChannel.LEFT, volumeOffset = -20f) else s
@@ -33,8 +33,58 @@ class DualConfigTest {
         assertEquals(-20f, same.speakers[1].volumeOffset)
         assertEquals(SpeakerChannel.LEFT, same.speakers[1].channel)
         val swapped = tuned.withSelection(listOf(speaker(2), speaker(1)))
-        assertEquals(0f, swapped.speakers[0].volumeOffset)
+        assertEquals(-20f, swapped.speakers[0].volumeOffset)
         assertEquals(SpeakerChannel.LEFT, swapped.speakers[0].channel)
+    }
+
+    private fun pair() = DualConfig(deviceCount = 1).withSelection(listOf(speaker(1), speaker(2)))
+
+    private fun levels(r: Pair<DualConfig, Float>) = List(r.first.deviceCount) { r.first.calculateVolume(it, r.second) }
+
+    @Test
+    fun speakerVolumeLeavesOthersAlone() {
+        val quieter = pair().withSpeakerVolume(0, 20f, 50f)
+        assertEquals(50f, quieter.second, 0.01f)
+        assertEquals(20f, levels(quieter)[0], 0.01f)
+        assertEquals(50f, levels(quieter)[1], 0.01f)
+        // 任何一台都可以最响，总音量跟着它
+        val louder = quieter.first.withSpeakerVolume(0, 80f, quieter.second)
+        assertEquals(80f, louder.second, 0.01f)
+        assertEquals(80f, levels(louder)[0], 0.01f)
+        assertEquals(50f, levels(louder)[1], 0.01f)
+    }
+
+    @Test
+    fun masterScalesAndKeepsBalance() {
+        val (c, _) = pair().withSpeakerVolume(1, 30f, 60f)
+        assertEquals(10f, c.calculateVolume(1, 20f), 0.01f)
+        assertEquals(50f, c.calculateVolume(1, 100f), 0.01f)
+    }
+
+    @Test
+    fun mutingLastSpeakerKeepsBalance() {
+        val one = pair().withSpeakerVolume(1, 0f, 40f)
+        val none = one.first.withSpeakerVolume(0, 0f, one.second)
+        assertEquals(0f, none.second)
+        assertEquals(30f, none.first.calculateVolume(0, 30f), 0.01f)
+    }
+
+    @Test
+    fun keepingOnlyQuietSpeakerDoesNotGetLouder() {
+        val (c, master) = pair().withSpeakerVolume(1, 15f, 60f)
+        val alone = c.withSelection(listOf(speaker(2))).rebalanced(master)
+        assertEquals(15f, alone.second, 0.01f)
+        assertEquals(0f, alone.first.speakers[0].volumeOffset, 0.01f)
+        val muted = c.withSelection(listOf(speaker(2))).rebalanced(0f)
+        assertEquals(0f, muted.second, 0f)
+        assertEquals(50f, muted.first.calculateVolume(0, 50f), 0.01f)
+    }
+
+    @Test
+    fun oldFixedGapBecomesRatio() {
+        assertEquals(0f, fixedOffsetToRatio(0f), 0f)
+        assertEquals(-40f, fixedOffsetToRatio(-20f), 0f)
+        assertEquals(-90f, fixedOffsetToRatio(-80f), 0f)
     }
 
     @Test

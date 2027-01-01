@@ -8,7 +8,7 @@
 
 ## 功能
 
-- **最多同时投 4 台音箱**：每台可单独设为立体声、左声道或右声道，音量跟随主音箱。
+- **最多同时投 4 台音箱**：每台可单独设为立体声、左声道或右声道，既能一起调音量，也能逐台单独调。
 - **投送中切换音箱**：不用停止再重新授权。
 - **PIN 和密码**：支持在屏幕上显示配对码的设备，以及设了密码的音箱，输入一次即可。
 - **四档延迟**：从 2 秒的最稳，到 80–240 毫秒可调的极速；可以先测量网络再选择。
@@ -22,8 +22,8 @@
 
 1. 从 [Releases](../../releases) 下载 APK 并安装。
 2. 手机和音箱连接同一个 Wi-Fi，打开应用并允许访问附近设备。
-3. 点「选择音箱」，勾选要用的音箱。先选的是主音箱。
-4. 点「开始投送」，在系统弹窗中允许共享屏幕。应用只取声音，不发送画面。
+3. 点「选择音箱」，勾选要用的音箱。
+4. 点右上角的「开始」，在系统弹窗中允许共享屏幕。应用只取声音，不发送画面。
 5. 音箱屏幕上出现 PIN，或音箱设了密码时，在手机上输入。
 
 ## 常见问题
@@ -55,7 +55,7 @@ APK 位于 `app/build/outputs/apk/release/app-release.apk`。没有 `keystore.pr
 - [home-pod-link](https://gitee.com/hello_unibody/home-pod-link)（hello_unibody）：双音箱、声道拆分与音量跟随的思路
 - [airplay2-sender-cpp](https://github.com/akustikrausch/airplay2-sender-cpp)（Apache-2.0）：AirPlay 2 数据格式与时钟协商
 - [pair_ap](https://github.com/ejurgensen/pair_ap)（MIT）、[pyatv](https://github.com/postlund/pyatv)（MIT）：设备认证、配对与加密
-- [owntone-server](https://github.com/owntone/owntone-server)（GPL-2.0）：音频传输行为
+- [owntone-server](https://github.com/owntone/owntone-server)（GPL-2.0）：音频传输行为、歌曲信息格式
 - [FFmpeg](https://github.com/FFmpeg/FFmpeg)（LGPL-2.1+）：`AlacCodec.kt` 移植自它的 ALAC 编码器
 
 ## 许可证

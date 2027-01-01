@@ -8,7 +8,7 @@ Requires Android 10 or later. No root needed.
 
 ## Features
 
-- **Up to 4 speakers at once**: set each one to stereo, left or right, with volume linked to the main speaker.
+- **Up to 4 speakers at once**: set each one to stereo, left or right, and adjust volume together or one speaker at a time.
 - **Switch speakers while casting**, without stopping or granting permission again.
 - **PINs and passwords** for devices that show a code on screen and speakers with a password. You only enter them once.
 - **Four latency modes**, from a very stable 2 s to an adjustable 80–240 ms. Measure your network first to pick one.
@@ -22,8 +22,8 @@ Requires Android 10 or later. No root needed.
 
 1. Download the APK from [Releases](../../releases) and install it.
 2. Connect the phone and speaker to the same Wi-Fi network, open the app, and allow access to nearby devices.
-3. Tap **Choose speaker** and select your speakers. The first one is the main speaker.
-4. Tap **Start casting** and allow screen sharing. Only audio is used; the picture is never sent.
+3. Tap **Choose speaker** and select your speakers.
+4. Tap **Start** in the top-right corner and allow screen sharing. Only audio is used; the picture is never sent.
 5. If the speaker shows a PIN or has a password, enter it on the phone.
 
 ## Troubleshooting
@@ -55,7 +55,7 @@ The APK is written to `app/build/outputs/apk/release/app-release.apk`. Without `
 - [home-pod-link](https://gitee.com/hello_unibody/home-pod-link) (hello_unibody): ideas for dual speakers, channel split and linked volume
 - [airplay2-sender-cpp](https://github.com/akustikrausch/airplay2-sender-cpp) (Apache-2.0): AirPlay 2 wire format and clock setup
 - [pair_ap](https://github.com/ejurgensen/pair_ap) (MIT), [pyatv](https://github.com/postlund/pyatv) (MIT): authentication, pairing and encryption
-- [owntone-server](https://github.com/owntone/owntone-server) (GPL-2.0): audio streaming behavior
+- [owntone-server](https://github.com/owntone/owntone-server) (GPL-2.0): audio streaming behavior and song info format
 - [FFmpeg](https://github.com/FFmpeg/FFmpeg) (LGPL-2.1+): `AlacCodec.kt` is ported from its ALAC encoder
 
 ## License

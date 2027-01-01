@@ -106,9 +106,17 @@ class RemoteVolume(private val context: Context) {
             intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT)
         }
         if (event?.action != KeyEvent.ACTION_DOWN || event.repeatCount > 0) return
+        sendKey(event.keyCode)
+    }
+
+    /**
+     * 把媒体按键发给真正的播放器，发送前先让出自己的会话。
+     * 要走系统按键：Apple Music 等应用不接受其他应用通过 MediaController 控制。
+     */
+    fun sendKey(keyCode: Int) {
         close()
-        audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, event.keyCode))
-        audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, event.keyCode))
+        audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
+        audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
         handler.removeCallbacks(reopenRunnable)
         handler.postDelayed(reopenRunnable, 500)
     }

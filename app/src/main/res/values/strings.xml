@@ -32,6 +32,8 @@
     <string name="switch_speaker">Switch speaker</string>
     <string name="choose_speaker">Choose speaker</string>
     <string name="start_cast">Start casting</string>
+    <string name="start_short">Start</string>
+    <string name="stop_short">Stop</string>
     <string name="stop_cast">Stop casting</string>
     <string name="cancel_connect">Cancel connection</string>
     <string name="volume">Volume</string>
@@ -52,9 +54,8 @@
     <string name="pin_wrong">Incorrect PIN. Enter the latest one shown on the screen.</string>
     <string name="pair">Pair</string>
     <string name="rescan">Rescan</string>
-    <string name="picker_hint">Choose up to %1$d. The first one is the main speaker.</string>
+    <string name="picker_hint">Choose up to %1$d speakers</string>
     <string name="speaker_offline">Not found · %1$s</string>
-    <string name="speaker_main">Main · %1$s</string>
     <string name="searching">Looking for speakers</string>
     <string name="searching_hint">Connect your phone and speaker to the same Wi-Fi network, and allow this app to access nearby devices.</string>
     <string name="enter_ip">Enter IP address</string>
@@ -86,17 +87,9 @@
 
     <!-- 音箱页 -->
     <string name="change_speakers">Change or add speakers</string>
-    <string name="volume_link">Linked volume</string>
-    <string name="link_fixed">Fixed gap</string>
-    <string name="link_ratio">Proportional</string>
-    <string name="link_fixed_hint">Other speakers stay a fixed amount below the main speaker</string>
-    <string name="link_ratio_hint">Other speakers follow the main speaker proportionally</string>
     <string name="channel_stereo">Stereo</string>
     <string name="channel_left">Left</string>
     <string name="channel_right">Right</string>
-    <string name="relative_volume">Volume relative to main speaker</string>
-    <string name="volume_same">Same</string>
-    <string name="volume_lower">%1$d lower</string>
 
     <!-- 播放页 -->
     <string name="latency">Latency</string>
@@ -120,6 +113,9 @@
     <string name="start_volume">Volume when casting starts</string>
     <string name="start_volume_hint">After you stop, the volume returns to this level or lower</string>
     <string name="notification">Notification</string>
+    <string name="song_info_group">Song info</string>
+    <string name="song_info">Show song on the speaker</string>
+    <string name="song_info_hint">Shows the title, artist, and artwork, and lets you pause or skip from the speaker\'s screen. Needs notification access, which Android requires for reading the current song. Notifications aren\'t read.</string>
     <string name="notif_volume">Volume controls in notification</string>
     <string name="notif_volume_hint">Shows the current volume and buttons while casting</string>
 
@@ -208,7 +204,7 @@
     <string name="credit_airplay2_sender">akustikrausch · Apache-2.0\nAirPlay 2 wire format and clock setup</string>
     <string name="credit_pair_ap">ejurgensen · MIT\nDevice authentication</string>
     <string name="credit_pyatv">postlund · MIT\nPairing and encryption conventions</string>
-    <string name="credit_owntone">OwnTone · GPL-2.0\nAudio streaming behavior</string>
+    <string name="credit_owntone">OwnTone · GPL-2.0\nAudio streaming behavior and song info format</string>
     <string name="credit_ffmpeg">FFmpeg · LGPL-2.1+\nThe ALAC encoder is ported from here and stays under LGPL-2.1+</string>
     <string name="credit_androidx">Google · Apache-2.0</string>
     <string name="credit_bouncycastle">The Legion of the Bouncy Castle · MIT</string>

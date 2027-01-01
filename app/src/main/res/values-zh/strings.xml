@@ -32,6 +32,8 @@
     <string name="switch_speaker">切换音箱</string>
     <string name="choose_speaker">选择音箱</string>
     <string name="start_cast">开始投送</string>
+    <string name="start_short">开始</string>
+    <string name="stop_short">停止</string>
     <string name="stop_cast">停止投送</string>
     <string name="cancel_connect">取消连接</string>
     <string name="volume">音量</string>
@@ -52,9 +54,8 @@
     <string name="pin_wrong">PIN 不正确，请输入屏幕上最新显示的 PIN</string>
     <string name="pair">配对</string>
     <string name="rescan">重新扫描</string>
-    <string name="picker_hint">可同时选 %1$d 台，先选的是主音箱</string>
+    <string name="picker_hint">最多可同时选 %1$d 台</string>
     <string name="speaker_offline">未发现 · %1$s</string>
-    <string name="speaker_main">主音箱 · %1$s</string>
     <string name="searching">正在找音箱</string>
     <string name="searching_hint">手机和音箱要连同一个 Wi-Fi，并允许本应用访问附近设备</string>
     <string name="enter_ip">手动输入 IP</string>
@@ -86,17 +87,9 @@
 
     <!-- 音箱页 -->
     <string name="change_speakers">更换或添加音箱</string>
-    <string name="volume_link">音量联动</string>
-    <string name="link_fixed">固定差值</string>
-    <string name="link_ratio">按比例</string>
-    <string name="link_fixed_hint">其他音箱始终比主音箱低固定的音量</string>
-    <string name="link_ratio_hint">其他音箱按比例跟随主音箱</string>
     <string name="channel_stereo">立体声</string>
     <string name="channel_left">左声道</string>
     <string name="channel_right">右声道</string>
-    <string name="relative_volume">相对主音箱的音量</string>
-    <string name="volume_same">相同</string>
-    <string name="volume_lower">低 %1$d</string>
 
     <!-- 播放页 -->
     <string name="latency">延迟</string>
@@ -120,6 +113,9 @@
     <string name="start_volume">开始投送时的音量</string>
     <string name="start_volume_hint">每次停止后，音量会回到不高于这个值</string>
     <string name="notification">通知</string>
+    <string name="song_info_group">歌曲信息</string>
+    <string name="song_info">在音箱上显示歌曲</string>
+    <string name="song_info_hint">显示歌名、歌手和封面，也能在音箱屏幕上暂停和切歌。系统要求开启通知使用权才能读取当前歌曲，不会读取通知内容。</string>
     <string name="notif_volume">在通知栏控制音量</string>
     <string name="notif_volume_hint">投送时显示当前音量和调节按钮</string>
 
@@ -208,7 +204,7 @@
     <string name="credit_airplay2_sender">akustikrausch · Apache-2.0\nAirPlay 2 数据格式与时钟协商</string>
     <string name="credit_pair_ap">ejurgensen · MIT\n设备认证流程</string>
     <string name="credit_pyatv">postlund · MIT\n配对与加密的约定</string>
-    <string name="credit_owntone">OwnTone · GPL-2.0\n音频传输行为</string>
+    <string name="credit_owntone">OwnTone · GPL-2.0\n音频传输行为、歌曲信息格式</string>
     <string name="credit_ffmpeg">FFmpeg · LGPL-2.1+\nALAC 编码器移植自这里，该文件沿用 LGPL-2.1+</string>
     <string name="credit_androidx">Google · Apache-2.0</string>
     <string name="credit_bouncycastle">The Legion of the Bouncy Castle · MIT</string>

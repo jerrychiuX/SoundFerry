@@ -46,16 +46,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import com.homepodplus.app.AppHaptics
 import com.homepodplus.app.AppSettings
 import com.homepodplus.app.BuildConfig
 import com.homepodplus.app.CastController
 import com.homepodplus.app.DetailedLogger
 import com.homepodplus.app.LatencyProber
+import com.homepodplus.app.NowPlaying
 import com.homepodplus.app.R
 import com.homepodplus.app.SpeakerChannel
 import com.homepodplus.app.ThemeMode
-import com.homepodplus.app.VolumeOffsetMode
 import com.homepodplus.app.airplay.RaopSender.LatencyMode
 import com.homepodplus.app.update.ReleaseInfo
 import com.homepodplus.app.update.UpdateManager
@@ -198,7 +200,7 @@ private fun SpeakersPage(ui: CastController.UiState, onPickSpeaker: () -> Unit) 
             speakers.mapIndexed { i, s ->
                 linkRow(
                     s.name,
-                    if (multi && i == 0) stringResource(R.string.speaker_main, s.host) else s.host,
+                    s.host,
                     R.drawable.ic_speaker,
                     R.drawable.ic_edit
                 ) { editingIndex = i }
@@ -210,22 +212,6 @@ private fun SpeakersPage(ui: CastController.UiState, onPickSpeaker: () -> Unit) 
     }
 
     if (multi) {
-        SettingsGroup(
-            stringResource(R.string.volume_link),
-            listOf(contentRow {
-                ChoiceGroup(
-                    listOf(VolumeOffsetMode.FIXED to stringResource(R.string.link_fixed), VolumeOffsetMode.RATIO to stringResource(R.string.link_ratio)),
-                    config.offsetMode,
-                    { mode -> CastController.editConfig { it.copy(offsetMode = mode) } }
-                )
-                Text(
-                    if (config.offsetMode == VolumeOffsetMode.FIXED) stringResource(R.string.link_fixed_hint)
-                    else stringResource(R.string.link_ratio_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            })
-        )
         speakers.forEachIndexed { i, s ->
             fun edit(change: (com.homepodplus.app.SpeakerItemConfig) -> com.homepodplus.app.SpeakerItemConfig) =
                 CastController.editConfig { c ->
@@ -233,31 +219,17 @@ private fun SpeakersPage(ui: CastController.UiState, onPickSpeaker: () -> Unit) 
                 }
             SettingsGroup(
                 s.name,
-                buildList {
-                    add(contentRow {
-                        ChoiceGroup(
-                            listOf(
-                                SpeakerChannel.STEREO to stringResource(R.string.channel_stereo),
-                                SpeakerChannel.LEFT to stringResource(R.string.channel_left),
-                                SpeakerChannel.RIGHT to stringResource(R.string.channel_right)
-                            ),
-                            s.channel,
-                            { ch -> edit { it.copy(channel = ch) } }
-                        )
-                    })
-                    if (i > 0) {
-                        add(sliderRow(
-                            stringResource(R.string.relative_volume), s.volumeOffset, -100f..0f,
-                            format = { v ->
-                                when {
-                                    v == 0 -> stringResource(R.string.volume_same)
-                                    config.offsetMode == VolumeOffsetMode.RATIO -> "${100 + v}%"
-                                    else -> stringResource(R.string.volume_lower, -v)
-                                }
-                            }
-                        ) { v -> edit { it.copy(volumeOffset = v.coerceAtMost(0f)) } })
-                    }
-                }
+                listOf(contentRow {
+                    ChoiceGroup(
+                        listOf(
+                            SpeakerChannel.STEREO to stringResource(R.string.channel_stereo),
+                            SpeakerChannel.LEFT to stringResource(R.string.channel_left),
+                            SpeakerChannel.RIGHT to stringResource(R.string.channel_right)
+                        ),
+                        s.channel,
+                        { ch -> edit { it.copy(channel = ch) } }
+                    )
+                })
             )
         }
     }
@@ -275,6 +247,7 @@ private fun SpeakersPage(ui: CastController.UiState, onPickSpeaker: () -> Unit) 
 
 @Composable
 private fun PlaybackPage(ui: CastController.UiState, onNavigate: (SettingsPage) -> Unit) {
+    val context = LocalContext.current
     val view = LocalView.current
     val config = ui.dualConfig
     SettingsGroup(
@@ -323,6 +296,21 @@ private fun PlaybackPage(ui: CastController.UiState, onNavigate: (SettingsPage) 
             ) { v ->
                 CastController.editConfig { it.copy(defaultVolume = v) }
                 if (!ui.streaming) CastController.setVolume(v)
+            }
+        )
+    )
+    val app by AppSettings.state.collectAsState()
+    // 从系统设置返回时重新检查
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val songAccess = remember(lifecycle) { NowPlaying.hasAccess(context) }
+    SettingsGroup(
+        stringResource(R.string.song_info_group),
+        listOf(
+            switchRow(
+                stringResource(R.string.song_info), stringResource(R.string.song_info_hint), app.songInfo && songAccess
+            ) { on ->
+                AppSettings.setSongInfo(context, on)
+                if (on && !songAccess) runCatching { context.startActivity(NowPlaying.accessSettings(context)) }
             }
         )
     )

@@ -409,7 +409,6 @@ object DetailedLogger {
         sb.appendLine("[当前投送与系统配置]")
         sb.appendLine("投送状态 (Streaming State)  : ${uiState.status} (streaming=${uiState.streaming}, connecting=${uiState.connecting})")
         sb.appendLine("配置设备数 (Device Count)   : ${config.deviceCount} 台")
-        sb.appendLine("音量联动模式 (Offset Mode)  : ${config.offsetMode.name}")
         sb.appendLine("当前音量 (Master Volume)    : ${uiState.volume}%")
         sb.appendLine("延迟模式 (Latency Mode)     : ${uiState.latencyMode.name}")
         sb.appendLine("网络稳健模式 (Robust Mode)  : ${uiState.robustMode}")

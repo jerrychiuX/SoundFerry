@@ -19,6 +19,8 @@ import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import com.homepodplus.app.airplay.AirplayDevice
+import android.view.KeyEvent
+import com.homepodplus.app.airplay.MediaRemote
 import com.homepodplus.app.airplay.RaopSender
 import com.homepodplus.app.audio.AudioCapture
 import kotlinx.coroutines.CoroutineScope
@@ -78,6 +80,8 @@ class CastService : Service() {
 
     // 观察 CastController 状态刷新通知
     @Volatile private var serviceScope: CoroutineScope? = null
+
+    private val nowPlaying by lazy { NowPlaying(this) }
 
     /** 音乐应用在前台时，音量键会落到手机媒体音量上，这里转成一次音箱音量调节。 */
     private val phoneMute by lazy {
@@ -241,12 +245,26 @@ class CastService : Service() {
             }
         }
 
+        scope.launch(Dispatchers.Default) {
+            while (!stopping) {
+                kotlinx.coroutines.delay(1000L)
+                if (!AppSettings.state.value.songInfo || !CastController.state.value.connected) continue
+                val track = try {
+                    nowPlaying.read()
+                } catch (e: Exception) {
+                    null // 权限可能刚被收回
+                } ?: continue
+                activeSenders.forEach { it.nowPlaying = track }
+            }
+        }
+
         val gen = ++sessionGeneration
         startedStates = BooleanArray(targetDevices.size) { false }
         activeSenders.clear()
 
         for (i in targetDevices.indices) {
             val snd = createSender(targetDevices[i], i, gen)
+            snd.songInfo = AppSettings.state.value.songInfo
             activeSenders.add(snd)
         }
         CastController.setStreamingMulti(activeSenders)
@@ -333,6 +351,25 @@ class CastService : Service() {
         if (silent != CastController.state.value.silent) CastController.setSilent(silent)
     }
 
+    private var lastCommand: MediaRemote.Command? = null
+    private var lastCommandAt = 0L
+
+    /** 在主线程调用。音箱有时会把一次点按连发两遍，重复的忽略。 */
+    private fun controlPlayer(command: MediaRemote.Command) {
+        val now = SystemClock.elapsedRealtime()
+        if (stopping || (command == lastCommand && now - lastCommandAt < 400)) return
+        lastCommand = command
+        lastCommandAt = now
+        val key = when (command) {
+            MediaRemote.Command.PLAY -> KeyEvent.KEYCODE_MEDIA_PLAY
+            MediaRemote.Command.PAUSE -> KeyEvent.KEYCODE_MEDIA_PAUSE
+            MediaRemote.Command.TOGGLE -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+            MediaRemote.Command.NEXT -> KeyEvent.KEYCODE_MEDIA_NEXT
+            MediaRemote.Command.PREVIOUS -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
+        }
+        (remoteVolume ?: RemoteVolume(this)).sendKey(key)
+    }
+
     private fun createSender(device: AirplayDevice, index: Int, gen: Int): RaopSender {
         return RaopSender(
             device,
@@ -353,6 +390,10 @@ class CastService : Service() {
                 }
 
                 override fun onLog(message: String) = CastController.addLog("[${device.name}] $message")
+
+                override fun onCommand(command: MediaRemote.Command) {
+                    uiHandler.post { if (gen == sessionGeneration) controlPlayer(command) }
+                }
 
                 override fun onStarted() {
                     if (gen != sessionGeneration) return
@@ -438,6 +479,7 @@ class CastService : Service() {
 
         for (i in savedTargetDevices.indices) {
             val snd = createSender(savedTargetDevices[i], i, gen)
+            snd.songInfo = AppSettings.state.value.songInfo
             activeSenders.add(snd)
         }
         CastController.setStreamingMulti(activeSenders)

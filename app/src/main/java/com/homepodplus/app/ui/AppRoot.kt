@@ -29,6 +29,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.homepodplus.app.AppSettings
 import com.homepodplus.app.CastController
 import com.homepodplus.app.DetailedLogger
@@ -70,6 +71,8 @@ fun AppRoot(onStartCast: () -> Unit, onAllowLocalNetwork: () -> Unit, onAllowNot
     val scroll = key(page) { TopAppBarDefaults.exitUntilCollapsedScrollBehavior() }
     val inSettings = page != null
 
+    val startCast = { if (settings.shareExplained) onStartCast() else explainingShare = true }
+
     Scaffold(
         modifier = Modifier
             .fillMaxSize()
@@ -97,6 +100,12 @@ fun AppRoot(onStartCast: () -> Unit, onAllowLocalNetwork: () -> Unit, onAllowNot
                                 }
                             }
                         }
+                        CastButton(
+                            ui,
+                            onStart = startCast,
+                            onStop = { CastController.stop(context) },
+                            modifier = Modifier.padding(end = 12.dp)
+                        )
                     }
                 )
             } else {
@@ -126,7 +135,7 @@ fun AppRoot(onStartCast: () -> Unit, onAllowLocalNetwork: () -> Unit, onAllowNot
             HomeScreen(
                 ui = ui,
                 update = (updateState as? UpdateManager.State.Available)?.info?.takeIf { it.version != skipped },
-                onStart = { if (settings.shareExplained) onStartCast() else explainingShare = true },
+                onStart = startCast,
                 onStop = { CastController.stop(context) },
                 onPickSpeaker = { picking = true },
                 onAllowLocalNetwork = onAllowLocalNetwork,

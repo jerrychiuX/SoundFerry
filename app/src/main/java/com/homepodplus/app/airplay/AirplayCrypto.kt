@@ -341,6 +341,8 @@ sealed class PValue {
     object True : PValue()
     object False : PValue()
     data class IntV(val v: Long) : PValue()
+    data class RealV(val v: Double) : PValue()
+    data class DateV(val unixMs: Long) : PValue()
     data class StrV(val s: String) : PValue()
     data class DataV(val b: ByteArray) : PValue()
     data class ArrV(val items: List<PValue>) : PValue()
@@ -348,6 +350,8 @@ sealed class PValue {
 }
 
 object Bplist {
+    /** plist 的日期从 2001 年起算。 */
+    private const val EPOCH_2001_MS = 978_307_200_000L
 
     private class Builder {
         val bytes = java.io.ByteArrayOutputStream()
@@ -397,9 +401,22 @@ object Bplist {
                 is PValue.False -> obj.u8(0x08)
                 is PValue.IntV -> encodeInt(obj, v.v)
                 is PValue.StrV -> {
-                    val b = v.s.toByteArray(Charsets.US_ASCII)
-                    encodeMarkerLen(obj, 0x50, b.size)
-                    obj.raw(b)
+                    if (v.s.all { it.code < 0x80 }) {
+                        val b = v.s.toByteArray(Charsets.US_ASCII)
+                        encodeMarkerLen(obj, 0x50, b.size)
+                        obj.raw(b)
+                    } else {
+                        encodeMarkerLen(obj, 0x60, v.s.length)
+                        obj.raw(v.s.toByteArray(Charsets.UTF_16BE))
+                    }
+                }
+                is PValue.RealV -> {
+                    obj.u8(0x23)
+                    obj.u64(v.v.toRawBits())
+                }
+                is PValue.DateV -> {
+                    obj.u8(0x33)
+                    obj.u64(((v.unixMs - EPOCH_2001_MS) / 1000.0).toRawBits())
                 }
                 is PValue.DataV -> {
                     encodeMarkerLen(obj, 0x40, v.b.size)
@@ -511,8 +528,9 @@ object Bplist {
                     val n = 1 shl lo
                     val bits = readBE(pos, n)
                     pos += n
-                    if (n == 8) PValue.IntV(bits) else PValue.IntV(bits)
+                    if (n == 8) PValue.RealV(Double.fromBits(bits)) else PValue.RealV(Float.fromBits(bits.toInt()).toDouble())
                 }
+                0x30 -> PValue.DateV(Math.round(Double.fromBits(readBE(pos, 8)) * 1000) + EPOCH_2001_MS)
                 0x40 -> {
                     val cnt = readCount()
                     if (cnt < 0 || cnt > data.size || pos + cnt > data.size) null
@@ -531,7 +549,7 @@ object Bplist {
                         for (i in 0 until cnt) {
                             val at = pos + i * 2
                             if (at + 1 >= data.size) break
-                            sb.append((data[(at + 1).toInt()].toInt() and 0xFF).toChar())
+                            sb.append(readBE(at, 2).toInt().toChar())
                         }
                         PValue.StrV(sb.toString())
                     }

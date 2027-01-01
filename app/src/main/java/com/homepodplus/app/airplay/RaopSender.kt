@@ -39,6 +39,9 @@ class RaopSender(
         fun onState(state: State)
         fun onLog(message: String)
         fun onStarted()
+
+        /** 用户在音箱屏幕或「家庭」里点了播放控制。 */
+        fun onCommand(command: MediaRemote.Command)
         fun onStopped(reason: String?)
 
         /** 阻塞等待用户输入屏幕上的 PIN，或「家庭」中设置的密码（[password]）；用户取消时返回 null。 */
@@ -48,6 +51,7 @@ class RaopSender(
     enum class State { IDLE, CONNECTING, PAIRING, HANDSHAKE, STREAMING, STOPPING }
 
     companion object {
+        private const val REMOTE_INFO = "MR 歌曲"
         private const val CLIENT_NAME = "SoundFerry"
         private const val MAX_PIN_ATTEMPTS = 3
         // 多台设备同时需要 PIN 时逐台进行，避免用户看错屏幕
@@ -183,6 +187,21 @@ class RaopSender(
     private var lastVolumeSentAt = 0L
     private var volumeDirty = false
     private val volumeLock = Any()
+
+    /** 要显示在音箱上的歌曲，由音量发送线程在变化时发出。 */
+    @Volatile
+    var nowPlaying: TrackInfo? = null
+    /** 建立会话前设置：声明本机能接收音箱转来的播放控制。 */
+    @Volatile
+    var songInfo = false
+    /** 音箱是否接受 MediaRemote 消息；拒绝后不再发送。 */
+    @Volatile
+    private var mediaRemoteOk = true
+    private var remoteIntroduced = false
+    private val groupUuid = UUID.randomUUID().toString().uppercase(Locale.US)
+    private var sentTrack: TrackInfo? = null
+    private var sentClock: TrackClock? = null
+    private val trackRequests = java.util.concurrent.ConcurrentHashMap<Int, String>()
     private var encBytesReceived = 0L
     private var airplay2 = true
     // 设备要求一次性配对时，AirPlay 1 必然被 403 拒绝，回退只会掩盖真实原因
@@ -453,7 +472,11 @@ class RaopSender(
             // until the session ends. Ignored, but the socket must be drained.
             while (running) {
                 try {
-                    readControlResponse()
+                    val resp = readControlResponse()
+                    resp.cseq?.let { trackRequests.remove(it) }?.let {
+                        listener.onLog("歌曲信息[$it] 音箱回应 ${resp.code}")
+                        if (it == REMOTE_INFO && resp.code !in 200..299) mediaRemoteOk = false
+                    }
                 } catch (e: SocketTimeoutException) {
                     // normal
                 }
@@ -917,7 +940,7 @@ class RaopSender(
                     "osBuildVersion" to PValue.StrV("20F66"),
                     "osName" to PValue.StrV("iPhone OS"),
                     "osVersion" to PValue.StrV("16.5"),
-                    "senderSupportsRelay" to PValue.False,
+                    "senderSupportsRelay" to if (songInfo) PValue.True else PValue.False,
                     "sourceVersion" to PValue.StrV("690.7.1"),
                     "statsCollectionEnabled" to PValue.False
                 )
@@ -1018,6 +1041,11 @@ class RaopSender(
         } catch (_: Exception) {
         }
         sendSyncPacket(true)
+        sentTrack = null
+        sentClock = null
+        remoteIntroduced = false
+        mediaRemoteOk = controlEncrypted
+        trackRequests.clear()
         synchronized(volumeLock) {
             if (pendingVolumeDb <= -999.0) pendingVolumeDb = pctToDbfs(initialVolumePct)
             volumeDirty = true
@@ -1042,8 +1070,58 @@ class RaopSender(
                     break
                 }
                 flushVolume()
+                flushTrack()
             }
         }, "raop-volume").also { it.start() }
+    }
+
+    /** 换歌时发文字和封面；拖动进度或恢复播放后重发进度。失败不重试，等下一次变化。 */
+    private fun flushTrack() {
+        val track = nowPlaying ?: return
+        val old = sentTrack
+        val clock = TrackClock(rtptime32(), track.positionNow(SystemClock.elapsedRealtime()), track.durationMs, RATE)
+        val newSong = old == null || old.id != track.id || old.durationMs != track.durationMs
+        val newArt = track.artwork != null && (newSong || old?.artwork !== track.artwork)
+        val moved = newSong || old?.playing != track.playing || (track.playing && sentClock?.let { it.drift(clock) > RATE * 2 } != false)
+        sentTrack = track
+        if (!newSong && !newArt && !moved) return
+        sentClock = clock
+        try {
+            if (mediaRemoteOk) sendRemote(track, newSong || newArt)
+            if (newSong || newArt) sendTrack("文字", "application/x-dmap-tagged", Dmap.encode(track), clock)
+            if (newArt) sendTrack("封面 ${track.artwork!!.size / 1024}KB", "image/jpeg", track.artwork, clock)
+            if (track.playing) sendTrack("进度", "text/parameters", "progress: ${clock.start}/${clock.now}/${clock.end}\r\n".toByteArray(Charsets.US_ASCII), clock)
+        } catch (e: Exception) {
+            listener.onLog("歌曲信息发送失败: ${e.javaClass.simpleName}: ${e.message}")
+        }
+    }
+
+    private fun sendRemote(track: TrackInfo, newContent: Boolean) {
+        fun send(what: String, body: ByteArray) {
+            val req = buildRtspRequest("POST", "/command", "application/x-apple-binary-plist", body)
+            trackRequests[lastCseq] = what
+            writeControl(req)
+        }
+        if (!remoteIntroduced) {
+            send("MR 设备", MediaRemote.deviceInfo(CLIENT_NAME, dacpId, sessionUuid, groupUuid))
+            remoteIntroduced = true
+        }
+        // 音箱比手机晚一个缓冲区的时间
+        val elapsed = track.positionNow(SystemClock.elapsedRealtime()) - latencyFrames * 1000L / RATE
+        send(REMOTE_INFO, MediaRemote.nowPlaying(track, elapsed, System.currentTimeMillis()))
+        if (newContent) send("MR 控制", MediaRemote.supportedCommands())
+        send("MR 状态", MediaRemote.playbackState(track.playing))
+        if (newContent) send("MR 应用", MediaRemote.client(CLIENT_NAME, android.os.Process.myPid()))
+    }
+
+    private fun sendTrack(what: String, contentType: String, body: ByteArray, clock: TrackClock) {
+        val extra = buildList {
+            if (rtspSession.isNotEmpty()) add("Session" to rtspSession)
+            add("RTP-Info" to "rtptime=${clock.start}")
+        }
+        val req = buildRtspRequest("SET_PARAMETER", rtspUri(), contentType, body, extra = extra)
+        trackRequests[lastCseq] = what
+        writeControl(req)
     }
 
     private fun flushVolume() {
@@ -1488,6 +1566,12 @@ class RaopSender(
                         if (line.startsWith("cseq:", ignoreCase = true)) {
                             cseqLine = line.substringAfter(':').trim()
                             break
+                        }
+                    }
+                    if (songInfo) {
+                        MediaRemote.parseCommand(data.copyOfRange(headEnd + 4, total))?.let {
+                            listener.onLog("音箱操作: $it")
+                            listener.onCommand(it)
                         }
                     }
                     val rem = data.copyOfRange(total, data.size)

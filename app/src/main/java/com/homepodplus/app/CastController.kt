@@ -14,27 +14,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlin.math.roundToInt
 
-enum class VolumeOffsetMode {
-    FIXED, // 固定差值，例如 -10%（副音箱 = 主音箱 + offset）
-    RATIO  // 相对比例，例如 -10% 即 90%（副音箱 = 主音箱 * (1 + offset/100)）
-}
-
 enum class SpeakerChannel {
     STEREO, // 完整立体声
     LEFT,   // 左声道
     RIGHT   // 右声道
-}
-
-@Deprecated("Use SpeakerChannel instead")
-enum class ChannelMode {
-    STEREO,
-    SPLIT
-}
-
-@Deprecated("Use SpeakerItemConfig.channel instead")
-enum class LeftSpeakerAssignment {
-    SPEAKER1_LEFT,
-    SPEAKER2_LEFT
 }
 
 data class SpeakerItemConfig(
@@ -42,7 +25,7 @@ data class SpeakerItemConfig(
     val host: String = "",
     val port: Int = 7000,
     val channel: SpeakerChannel = SpeakerChannel.STEREO,
-    val volumeOffset: Float = 0f, // 只能 <= 0f，0f 代表与主箱同音量
+    val volumeOffset: Float = 0f, // 比总音量低的百分比：-40 表示总音量的 60%
     val customName: Boolean = false // 用户自己起的名字，不跟随扫描结果
 )
 
@@ -54,78 +37,28 @@ data class DualConfig(
         SpeakerItemConfig(name = "设备 3", host = "", port = 7000, channel = SpeakerChannel.STEREO, volumeOffset = 0f),
         SpeakerItemConfig(name = "设备 4", host = "", port = 7000, channel = SpeakerChannel.STEREO, volumeOffset = 0f)
     ),
-    val offsetMode: VolumeOffsetMode = VolumeOffsetMode.FIXED,
     val defaultVolume: Float = DEFAULT_START_VOLUME,
     val hardwareVolControl: Boolean = true, // 物理音量按键联动调节开关
     val showPersistentNotification: Boolean = true, // 通知栏常驻实时控制开关
     val autoReconnectEnabled: Boolean = false, // 定时自动重连开关（预防长时间播放破音）
     val autoReconnectMinutes: Int = 50 // 定时自动重连分钟数（默认 50 分钟）
 ) {
-    // 兼容原有构造函数调用
-    constructor(
-        speaker1Name: String = "设备 1",
-        speaker1Host: String = "",
-        speaker1Port: Int = 7000,
-        speaker2Name: String = "设备 2",
-        speaker2Host: String = "",
-        speaker2Port: Int = 7000,
-        offsetMode: VolumeOffsetMode = VolumeOffsetMode.FIXED,
-        offsetValue: Float = 0f,
-        defaultVolume: Float = DEFAULT_START_VOLUME,
-        channelMode: ChannelMode = ChannelMode.STEREO,
-        leftSpeaker: LeftSpeakerAssignment = LeftSpeakerAssignment.SPEAKER1_LEFT,
-        hardwareVolControl: Boolean = true,
-        showPersistentNotification: Boolean = true,
-        autoReconnectEnabled: Boolean = false,
-        autoReconnectMinutes: Int = 50
-    ) : this(
-        deviceCount = 2,
-        speakers = listOf(
-            SpeakerItemConfig(
-                name = speaker1Name,
-                host = speaker1Host,
-                port = speaker1Port,
-                channel = if (channelMode == ChannelMode.SPLIT && leftSpeaker == LeftSpeakerAssignment.SPEAKER1_LEFT) SpeakerChannel.LEFT else if (channelMode == ChannelMode.SPLIT) SpeakerChannel.RIGHT else SpeakerChannel.STEREO,
-                volumeOffset = 0f
-            ),
-            SpeakerItemConfig(
-                name = speaker2Name,
-                host = speaker2Host,
-                port = speaker2Port,
-                channel = if (channelMode == ChannelMode.SPLIT && leftSpeaker == LeftSpeakerAssignment.SPEAKER2_LEFT) SpeakerChannel.LEFT else if (channelMode == ChannelMode.SPLIT) SpeakerChannel.RIGHT else SpeakerChannel.STEREO,
-                volumeOffset = offsetValue.coerceAtMost(0f)
-            ),
-            SpeakerItemConfig(name = "设备 3", host = "", port = 7000, channel = SpeakerChannel.STEREO, volumeOffset = 0f),
-            SpeakerItemConfig(name = "设备 4", host = "", port = 7000, channel = SpeakerChannel.STEREO, volumeOffset = 0f)
-        ),
-        offsetMode = offsetMode,
-        defaultVolume = defaultVolume,
-        hardwareVolControl = hardwareVolControl,
-        showPersistentNotification = showPersistentNotification,
-        autoReconnectEnabled = autoReconnectEnabled,
-        autoReconnectMinutes = autoReconnectMinutes
-    )
-
     val speaker1Name: String get() = speakers.getOrNull(0)?.name?.ifBlank { "设备 1" } ?: "设备 1"
     val speaker1Host: String get() = speakers.getOrNull(0)?.host ?: ""
     val speaker1Port: Int get() = speakers.getOrNull(0)?.port ?: 7000
     val speaker2Name: String get() = speakers.getOrNull(1)?.name?.ifBlank { "设备 2" } ?: "设备 2"
     val speaker2Host: String get() = speakers.getOrNull(1)?.host ?: ""
     val speaker2Port: Int get() = speakers.getOrNull(1)?.port ?: 7000
-    val offsetValue: Float get() = speakers.getOrNull(1)?.volumeOffset ?: 0f
 
     val activeSpeakers: List<SpeakerItemConfig>
         get() = speakers.take(deviceCount.coerceIn(1, MAX_SPEAKERS)).filter { it.host.isNotBlank() }
 
-    /** 按选择顺序投送到 [devices]，第一台为主音箱；已配置过的音箱保留声道与音量差。 */
+    /** 按选择顺序投送到 [devices]；已配置过的音箱保留声道与音量比例。 */
     fun withSelection(devices: List<SpeakerItemConfig>): DualConfig {
         val chosen = devices.distinctBy { it.host to it.port }.take(MAX_SPEAKERS)
         if (chosen.isEmpty()) return this
         val known = speakers.associateBy { it.host to it.port }
-        val slots = chosen.mapIndexed { i, d ->
-            val merged = known[d.host to d.port] ?: d
-            if (i == 0) merged.copy(volumeOffset = 0f) else merged
-        }
+        val slots = chosen.map { d -> known[d.host to d.port] ?: d }
         val empty = (slots.size until MAX_SPEAKERS).map { SpeakerItemConfig(name = "设备 ${it + 1}") }
         return copy(deviceCount = slots.size, speakers = slots + empty)
     }
@@ -152,19 +85,44 @@ data class DualConfig(
             return true
         }
 
-    fun calculateSlaveVolume(masterVol: Float, speakerIndex: Int = 1): Float =
-        calculateVolume(speakerIndex, masterVol)
-
+    /** 第 [index] 台音箱在总音量为 [masterVol] 时的实际音量。 */
     fun calculateVolume(index: Int, masterVol: Float): Float {
-        if (index == 0) return masterVol.coerceIn(0f, 100f)
-        val spk = speakers.getOrNull(index) ?: return masterVol.coerceIn(0f, 100f)
-        val offset = spk.volumeOffset.coerceAtMost(0f)
-        return when (offsetMode) {
-            VolumeOffsetMode.FIXED -> (masterVol + offset).coerceIn(0f, 100f)
-            VolumeOffsetMode.RATIO -> (masterVol * (1f + offset / 100f)).coerceIn(0f, 100f)
+        val offset = speakers.getOrNull(index)?.volumeOffset ?: 0f
+        return (masterVol * (1f + offset.coerceIn(-100f, 0f) / 100f)).coerceIn(0f, 100f)
+    }
+
+    /**
+     * 单独调整一台音箱，其他音箱的实际音量不变。总音量始终等于最响的那台，
+     * 所以可能跟着变化；返回新配置和新的总音量。
+     */
+    fun withSpeakerVolume(index: Int, volume: Float, masterVol: Float): Pair<DualConfig, Float> {
+        val levels = List(deviceCount.coerceIn(1, MAX_SPEAKERS)) {
+            if (it == index) volume.coerceIn(0f, 100f) else calculateVolume(it, masterVol)
         }
+        return withLevels(levels)
+    }
+
+    /** 换了一组音箱后重新以最响的那台为总音量，避免留下的音箱突然变响。 */
+    fun rebalanced(masterVol: Float): Pair<DualConfig, Float> {
+        val count = deviceCount.coerceIn(1, MAX_SPEAKERS)
+        if (speakers.take(count).any { it.volumeOffset == 0f }) return this to masterVol
+        // 已静音时按满音量换算比例，总音量仍为 0
+        if (masterVol <= 0f) return withLevels(List(count) { calculateVolume(it, 100f) }).first to 0f
+        return withLevels(List(count) { calculateVolume(it, masterVol) })
+    }
+
+    private fun withLevels(levels: List<Float>): Pair<DualConfig, Float> {
+        val master = levels.max()
+        // 全部静音时保留原来的比例，调高总音量后能恢复
+        if (master <= 0f) return this to 0f
+        return copy(speakers = speakers.mapIndexed { i, s ->
+            if (i < levels.size) s.copy(volumeOffset = (levels[i] / master - 1f) * 100f) else s
+        }) to master
     }
 }
+
+/** 旧版可选“固定差值”，按总音量 50% 时的效果换算成比例。 */
+fun fixedOffsetToRatio(offset: Float): Float = (offset * 2f).coerceIn(-90f, 0f)
 
 const val MAX_SPEAKERS = 4
 
@@ -230,6 +188,7 @@ object CastController {
     private const val KEY_VOLUME = "volume"
     private const val KEY_DEVICE_COUNT = "device_count"
     private const val KEY_OFFSET_MODE = "offset_mode"
+    private const val OFFSET_RATIO = "RATIO"
     private const val KEY_DEF_VOLUME = "start_volume"
     private const val KEY_HARDWARE_VOL = "hardware_vol_control"
     private const val KEY_PERSISTENT_NOTIF = "persistent_notif"
@@ -310,8 +269,8 @@ object CastController {
         val robust = prefs.getBoolean(KEY_ROBUST, false)
         val alacOn = prefs.getBoolean(KEY_ALAC, true)
         val deviceCount = prefs.getInt(KEY_DEVICE_COUNT, 2).coerceIn(1, 4)
-        val offModeName = prefs.getString(KEY_OFFSET_MODE, VolumeOffsetMode.FIXED.name) ?: VolumeOffsetMode.FIXED.name
-        val offMode = runCatching { VolumeOffsetMode.valueOf(offModeName) }.getOrDefault(VolumeOffsetMode.FIXED)
+        // 旧版的“固定差值”，换算后随下一次保存写回
+        val fixedOffsets = prefs.getString(KEY_OFFSET_MODE, null) != OFFSET_RATIO
         val defVol = prefs.getFloat(KEY_DEF_VOLUME, DEFAULT_START_VOLUME)
         val volume = prefs.getFloat(KEY_VOLUME, defVol).coerceIn(0f, defVol)
         val hwVol = prefs.getBoolean(KEY_HARDWARE_VOL, true)
@@ -357,8 +316,7 @@ object CastController {
 
         val dualConfig = DualConfig(
             deviceCount = deviceCount,
-            speakers = speakers,
-            offsetMode = offMode,
+            speakers = if (fixedOffsets) speakers.map { it.copy(volumeOffset = fixedOffsetToRatio(it.volumeOffset)) } else speakers,
             defaultVolume = defVol,
             hardwareVolControl = hwVol,
             showPersistentNotification = showNotif,
@@ -614,7 +572,7 @@ object CastController {
         _state.update { it.copy(dualConfig = config) }
         val editor = contextForPrefs?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)?.edit() ?: return
         editor.putInt(KEY_DEVICE_COUNT, config.deviceCount)
-        editor.putString(KEY_OFFSET_MODE, config.offsetMode.name)
+        editor.putString(KEY_OFFSET_MODE, OFFSET_RATIO)
         editor.putFloat(KEY_DEF_VOLUME, config.defaultVolume)
         editor.putBoolean(KEY_HARDWARE_VOL, config.hardwareVolControl)
         editor.putBoolean(KEY_PERSISTENT_NOTIF, config.showPersistentNotification)
@@ -643,16 +601,32 @@ object CastController {
 
         val spkSummary = config.speakers.take(config.deviceCount)
             .joinToString(" & ") { "${it.name}(${it.host}, ${it.channel.name}, ${it.volumeOffset.roundToInt()}%)" }
-        addLog("已更新配置 (${config.deviceCount}台设备): $spkSummary · 联动模式: ${config.offsetMode.name}")
+        addLog("已更新配置 (${config.deviceCount}台设备): $spkSummary")
     }
 
     /** 修改配置并立即生效；投送中会同步各音箱音量。 */
     fun editConfig(change: (DualConfig) -> DualConfig) {
         val old = _state.value.dualConfig
-        val new = change(old)
-        if (new == old) return
+        val changed = change(old)
+        if (changed == old) return
+        val (new, volume) = changed.rebalanced(_state.value.volume)
         updateDualConfig(new)
-        if (_state.value.streaming) setVolume(_state.value.volume)
+        if (_state.value.streaming || volume != _state.value.volume) setVolume(volume)
+    }
+
+    /** 单独调一台音箱的音量。拖动中只更新状态，松手后用 [saveSpeakerVolumes] 保存。 */
+    fun setSpeakerVolume(index: Int, pct: Float) {
+        _state.update {
+            val (config, volume) = it.dualConfig.withSpeakerVolume(index, pct, it.volume)
+            it.copy(dualConfig = config, volume = volume)
+        }
+        _senders.getOrNull(index)?.setVolume(pct.coerceIn(0f, 100f).toDouble())
+    }
+
+    fun saveSpeakerVolumes() {
+        val st = _state.value
+        updateDualConfig(st.dualConfig)
+        contextForPrefs?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)?.edit()?.putFloat(KEY_VOLUME, st.volume)?.apply()
     }
 
     /** 投送中切换到当前配置的音箱，沿用已授权的音频捕获。 */
