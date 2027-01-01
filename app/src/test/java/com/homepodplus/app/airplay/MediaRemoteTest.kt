@@ -35,6 +35,38 @@ class MediaRemoteTest {
     }
 
     @Test
+    fun parsesNumberedCommandsFromHomePod() {
+        fun event(number: String) = MediaRemote.parseCommand(
+            Bplist.encode(
+                PValue.DictV(
+                    listOf(
+                        "type" to PValue.StrV("sendMediaRemoteCommand"),
+                        "modernMediaRemoteCommand" to PValue.StrV(number),
+                        "params" to PValue.DictV(emptyList())
+                    )
+                )
+            )
+        )
+        assertEquals(
+            listOf(MediaRemote.Command.PLAY, MediaRemote.Command.PAUSE, MediaRemote.Command.TOGGLE, MediaRemote.Command.PAUSE, MediaRemote.Command.NEXT, MediaRemote.Command.PREVIOUS, null),
+            listOf("0", "1", "2", "3", "4", "5", "26").map(::event)
+        )
+    }
+
+    @Test
+    fun readsVolumeReportedBySpeaker() {
+        fun event(vararg pairs: Pair<String, PValue>) = MediaRemote.parseVolume(
+            Bplist.encode(PValue.DictV(listOf("type" to PValue.StrV("sendMediaRemoteCommand")) + pairs))
+        )
+        val dvlc = "value" to PValue.StrV("dvlc")
+        assertEquals(35f, event(dvlc, "volume" to PValue.RealV(0.35))!!, 0.01f)
+        assertEquals(100f, event(dvlc, "params" to PValue.DictV(listOf("volume" to PValue.IntV(1))))!!, 0.01f)
+        assertEquals(null, event(dvlc, "volume" to PValue.RealV(-20.0)))
+        assertEquals(null, event(dvlc))
+        assertEquals(null, event("value" to PValue.StrV("play"), "volume" to PValue.RealV(0.5)))
+    }
+
+    @Test
     fun clientIsPlainProtobuf() {
         val root = Bplist.decode(MediaRemote.client("AB", 300)).dict()
         val data = (root["params"].dict()["mrNowPlayingClient"] as PValue.DataV).b

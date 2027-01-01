@@ -262,10 +262,13 @@ object LogText {
         事件通道明文缓冲过大，断开 => Event channel buffer too large, closing
         事件帧解密成功 len={} => Event frame decrypted len={}
         音箱操作: {} => Speaker control: {}
+        音箱上的音量改为 {}% => Volume changed on the speaker to {}%
+        音箱发来其他事件: {} => Other event from the speaker: {}
         事件通道断开: {} => Event channel closed: {}
         发送时钟已锁定: 捕获={} Hz 主时钟={} Hz => Send clock locked: capture={} Hz master={} Hz
         发送时钟参考: 标称 44100 Hz（捕获/主时钟均未锁定） => Send clock: nominal 44100 Hz (capture and master clocks not locked)
         音频发送失败: {} => Could not send audio: {}
+        手机卡顿，已快速补发积压的音频 {} 次 => The phone stalled, queued audio was sent faster to catch up ({} times)
         丢包率过高，临时关闭冗余以降低链路负载 => Packet loss too high, redundancy paused to reduce load
         丢包率回落，恢复冗余 => Packet loss is down, redundancy resumed
         网络丢包较多，已自动启用延时冗余（延迟 {}ms） => Packets are being lost, delayed redundancy turned on automatically ({} ms)

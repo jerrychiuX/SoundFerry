@@ -623,6 +623,14 @@ object CastController {
         _senders.getOrNull(index)?.setVolume(pct.coerceIn(0f, 100f).toDouble())
     }
 
+    /** 音箱自己改了音量（按键、Siri 或 iPhone），只跟着更新显示，不再发回去。 */
+    fun adoptSpeakerVolume(index: Int, pct: Float) {
+        _state.update {
+            val (config, volume) = it.dualConfig.withSpeakerVolume(index, pct, it.volume)
+            it.copy(dualConfig = config, volume = volume)
+        }
+    }
+
     fun saveSpeakerVolumes() {
         val st = _state.value
         updateDualConfig(st.dualConfig)

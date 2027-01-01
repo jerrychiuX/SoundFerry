@@ -10,13 +10,48 @@ import java.util.UUID
 object MediaRemote {
     enum class Command { PLAY, PAUSE, TOGGLE, NEXT, PREVIOUS }
 
-    /** 解析音箱从事件通道发来的播放控制；其他事件返回 null。 */
+    private fun decodeEvent(body: ByteArray): Map<String, PValue>? =
+        runCatching { (Bplist.decode(body) as? PValue.DictV)?.pairs?.toMap() }.getOrNull()
+
+    /** 在音箱、Siri 或 iPhone 上调了音量时，音箱会报告新的音量；返回 0 到 100，其他事件返回 null。 */
+    fun parseVolume(body: ByteArray): Float? {
+        val event = decodeEvent(body) ?: return null
+        if ((event["type"] as? PValue.StrV)?.s != "sendMediaRemoteCommand" || (event["value"] as? PValue.StrV)?.s != "dvlc") return null
+        val params = (event["params"] as? PValue.DictV)?.pairs?.toMap().orEmpty()
+        val level = when (val v = event["volume"] ?: params["volume"]) {
+            is PValue.RealV -> v.v
+            is PValue.IntV -> v.v.toDouble()
+            else -> return null
+        }
+        return if (level in 0.0..1.0) (level * 100).toFloat() else null
+    }
+
+    /** 事件的名称，供日志排查没有识别的操作；没有名称时返回 null。 */
+    fun describe(body: ByteArray): String? {
+        val event = decodeEvent(body) ?: return null
+        return listOf("type", "value", "modernMediaRemoteCommand").mapNotNull { (event[it] as? PValue.StrV)?.s }
+            .joinToString(" ").take(80).ifEmpty { null }
+    }
+
+    /**
+     * 解析音箱从事件通道发来的播放控制；其他事件返回 null。
+     *
+     * HomeView 用 value 里的四字代码；HomePod 有时不带 value，只在 modernMediaRemoteCommand 里给出数字编号。
+     */
     fun parseCommand(body: ByteArray): Command? {
-        val event = (Bplist.decode(body) as? PValue.DictV)?.pairs?.toMap() ?: return null
+        val event = decodeEvent(body) ?: return null
         if ((event["type"] as? PValue.StrV)?.s != "sendMediaRemoteCommand") return null
-        return when ((event["value"] as? PValue.StrV)?.s) {
+        val value = (event["value"] as? PValue.StrV)?.s ?: return when ((event["modernMediaRemoteCommand"] as? PValue.StrV)?.s) {
+            "0" -> Command.PLAY
+            "1", "3" -> Command.PAUSE
+            "2" -> Command.TOGGLE
+            "4" -> Command.NEXT
+            "5" -> Command.PREVIOUS
+            else -> null
+        }
+        return when (value) {
             "play" -> Command.PLAY
-            "paus" -> Command.PAUSE
+            "paus", "stop" -> Command.PAUSE
             "plps" -> Command.TOGGLE
             "nitm" -> Command.NEXT
             "pitm" -> Command.PREVIOUS

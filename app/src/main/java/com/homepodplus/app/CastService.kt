@@ -375,6 +375,8 @@ class CastService : Service() {
             device,
             KeystoreCredentialStore(this),
             object : RaopSender.Listener {
+                private val volumeToken = Any()
+
                 override fun requestPin(error: String?, password: Boolean): String? {
                     CastController.setStatus("等待输入 [${device.name}] 的${if (password) "密码" else " PIN"}...")
                     return CastController.requestPin(device.name, error, password)
@@ -393,6 +395,19 @@ class CastService : Service() {
 
                 override fun onCommand(command: MediaRemote.Command) {
                     uiHandler.post { if (gen == sessionGeneration) controlPlayer(command) }
+                }
+
+                override fun onVolume(level: Float) {
+                    uiHandler.post {
+                        if (gen != sessionGeneration || stopping) return@post
+                        CastController.adoptSpeakerVolume(index, level)
+                        // 拖动时会连续报告，停下来再保存
+                        uiHandler.removeCallbacksAndMessages(volumeToken)
+                        uiHandler.postDelayed({
+                            onLog("音箱上的音量改为 ${level.roundToInt()}%")
+                            CastController.saveSpeakerVolumes()
+                        }, volumeToken, 500)
+                    }
                 }
 
                 override fun onStarted() {

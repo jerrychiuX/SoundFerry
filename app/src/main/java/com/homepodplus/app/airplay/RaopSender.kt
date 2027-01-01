@@ -42,6 +42,9 @@ class RaopSender(
 
         /** 用户在音箱屏幕或「家庭」里点了播放控制。 */
         fun onCommand(command: MediaRemote.Command)
+
+        /** 音箱自己的音量变了（按键、Siri 或 iPhone），0 到 100。 */
+        fun onVolume(level: Float)
         fun onStopped(reason: String?)
 
         /** 阻塞等待用户输入屏幕上的 PIN，或「家庭」中设置的密码（[password]）；用户取消时返回 null。 */
@@ -149,6 +152,9 @@ class RaopSender(
     private var lastCseq = 0
     private var sessionUuid = ""
 
+    /** 每台音箱单独成组：合成一组后，iPhone 连 HomeView 的音量也不能调。 */
+    private val groupUuid = UUID.randomUUID().toString().uppercase(Locale.US)
+
     // Crypto state
     private var controlEncrypted = false
     private var ctrlSendCtr = 0L
@@ -176,7 +182,7 @@ class RaopSender(
     private var startTs = 0L
     private var streamStartUs = 0L
     private var streamStartElapsedNanos = 0L
-    private var smoothDriftNanos = 0L
+    @Volatile private var smoothDriftNanos = 0L
     @Volatile
     private var framesSent = 0L
     private var seq = 0
@@ -198,7 +204,7 @@ class RaopSender(
     @Volatile
     private var mediaRemoteOk = true
     private var remoteIntroduced = false
-    private val groupUuid = UUID.randomUUID().toString().uppercase(Locale.US)
+    private var unknownEvents = 0
     private var sentTrack: TrackInfo? = null
     private var sentClock: TrackClock? = null
     private val trackRequests = java.util.concurrent.ConcurrentHashMap<Int, String>()
@@ -927,7 +933,8 @@ class RaopSender(
     private fun sessionSetupBody(): ByteArray {
         return Bplist.encode(
             PValue.DictV(
-                listOf(
+                // 组编号只用于遥控，没开歌曲信息时不发，保持原来的连接方式
+                (if (songInfo) listOf("groupUUID" to PValue.StrV(groupUuid)) else emptyList()) + listOf(
                     "deviceID" to PValue.StrV(fakeMac),
                     "sessionUUID" to PValue.StrV(sessionUuid),
                     "timingPort" to PValue.IntV(timingSock!!.localPort.toLong()),
@@ -1568,10 +1575,22 @@ class RaopSender(
                             break
                         }
                     }
-                    if (songInfo) {
-                        MediaRemote.parseCommand(data.copyOfRange(headEnd + 4, total))?.let {
-                            listener.onLog("音箱操作: $it")
-                            listener.onCommand(it)
+                    val body = data.copyOfRange(headEnd + 4, total)
+                    val level = MediaRemote.parseVolume(body)
+                    if (level != null) {
+                        // 刚调过音量时，音箱报告的可能是途中的旧值，忽略
+                        val recent = synchronized(volumeLock) { volumeDirty || System.currentTimeMillis() - lastVolumeSentAt < 1000 }
+                        if (!recent) listener.onVolume(level)
+                    } else if (songInfo) {
+                        val command = MediaRemote.parseCommand(body)
+                        if (command != null) {
+                            listener.onLog("音箱操作: $command")
+                            listener.onCommand(command)
+                        } else if (unknownEvents < 10) {
+                            MediaRemote.describe(body)?.let {
+                                unknownEvents++
+                                listener.onLog("音箱发来其他事件: $it")
+                            }
                         }
                     }
                     val rem = data.copyOfRange(total, data.size)
@@ -1646,6 +1665,12 @@ class RaopSender(
                 minOf(TARGET_BUFFER_FRAMES, latencyFrames * 3 / 4)
             }
             val initialPrebufferFrames = minOf(INITIAL_PREBUFFER_FRAMES, latencyFrames / 2)
+            val catchUp = CatchUp(targetBufferFrames, latencyFrames, RATE, FRAMES_PER_PACKET)
+            var catchingUp = false
+            var catchUps = 0L
+            var overflow = 0L
+            // 缓冲溢出丢掉的音频，要用等长的静音补上，否则之后的声音会一直晚到
+            var lostFrames = 0L
 
             while (running) {
                 val now = SystemClock.elapsedRealtimeNanos()
@@ -1719,6 +1744,16 @@ class RaopSender(
                 val waterAdjustmentNanos = (waterError * 40L).coerceIn(-80_000L, 80_000L)
                 periodNanos = basePeriod - waterAdjustmentNanos
 
+                // 手机卡顿造成的落后，靠 1% 微调追不回来，要快速补发
+                val lateNanos = now - streamStartElapsedNanos - framesSent * 1_000_000_000L / RATE - smoothDriftNanos
+                val behind = catchUp.isNeeded(available, lateNanos)
+                if (behind && !catchingUp) catchUps++
+                catchingUp = behind
+                if (behind) periodNanos = basePeriod / CatchUp.SPEED
+                val dropped = ring.drainOverflowFrames()
+                overflow += dropped
+                lostFrames = if (behind) lostFrames + dropped else 0L
+
                 // 如果缓冲区出现断流（例如手机音频暂停，水位见底）
                 if (available < FRAMES_PER_PACKET) {
                     isPrebuffering = true
@@ -1732,7 +1767,7 @@ class RaopSender(
                 }
 
                 if (now - nextSend > 5_000_000L) {
-                    // 落后超过 5ms 不再追赶，直接重排，避免向接收端突发灌包
+                    // 落后超过 5ms 就从现在重新排期，避免向接收端突发灌包；积压由上面的补发逐步追回
                     nextSend = now
                     resyncs++
                 }
@@ -1745,7 +1780,12 @@ class RaopSender(
                 var sent = 0
                 while (running && sent < 2 && now >= nextSend && ring.availableFrames() >= FRAMES_PER_PACKET) {
                     try {
-                        sendAudioPacket()
+                        if (lostFrames >= FRAMES_PER_PACKET) {
+                            lostFrames -= FRAMES_PER_PACKET
+                            sendSilencePacket()
+                        } else {
+                            sendAudioPacket()
+                        }
                     } catch (e: Exception) {
                         listener.onLog("音频发送失败: ${e.message}")
                         running = false
@@ -1765,7 +1805,6 @@ class RaopSender(
 
                 if (SystemClock.elapsedRealtimeNanos() - lastStatsAt > 10_000_000_000L) {
                     lastStatsAt = SystemClock.elapsedRealtimeNanos()
-                    val overflow = ring.drainOverflowFrames()
                     val req = lossRequests.getAndSet(0)
                     val rt = lossRetransmits.getAndSet(0)
                     val miss = lossMisses.getAndSet(0)
@@ -1801,6 +1840,8 @@ class RaopSender(
                             }
                         }
                     }
+                    if (catchUps > 0) listener.onLog("手机卡顿，已快速补发积压的音频 $catchUps 次")
+                    catchUps = 0
                     val loss = if (req > 0) {
                         "$req 次, 已重发=$rt, 已失效=$miss, 丢包帧=$lp" +
                             (if (thr > 0) ", 截流=$thr" else "")
@@ -1825,6 +1866,7 @@ class RaopSender(
                             if (rskip > 0) " 冗余丢弃=$rskip" else ""
                         )
                     )
+                    overflow = 0
                     underruns = 0
                     padded = 0
                     resyncs = 0
