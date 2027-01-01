@@ -15,7 +15,7 @@ Requires Android 10 or later. No root needed.
 - **Four latency modes**, from a very stable 2 s to an adjustable 80–240 ms. Measure your network first to pick one.
 - **Handy controls**: phone volume keys, notification and Quick Settings tile. The phone is muted while casting, and playback pauses on disconnect.
 - **Weak Wi-Fi options**: duplicate audio packets, lossless ALAC compression, scheduled reconnect.
-- **Material 3 Expressive interface** with wallpaper colors, dark mode, English and Chinese.
+- **Two interface styles**: Material 3 Expressive with wallpaper colors, or Liquid Glass. Dark mode, English and Chinese.
 - **Update checks** through GitHub Releases. File, package name, version and signature are verified before installing.
 - **Diagnostics**: latency chart, log, and exportable detailed recordings.
 
