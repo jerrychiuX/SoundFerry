@@ -10,10 +10,12 @@ Requires Android 10 or later. No root needed.
 
 - **Up to 4 speakers at once**: set each one to stereo, left or right, and adjust volume together or one speaker at a time.
 - **Switch speakers while casting**, without stopping or granting permission again.
-- **Song info on the speaker**: devices with a screen, such as HomeView, can show the title, artist, artwork and progress, and let you pause or skip. Off by default. Turn it on under Settings → Playback; it needs notification access.
+- **Song info on the speaker**: devices with a screen, such as HomeView, can show the title, artist, artwork and progress, and let you pause or skip. When you cast to a HomePod, an iPhone can show and control the song too. Off by default. Turn it on under Settings → Playback; it needs notification access.
 - **PINs and passwords** for devices that show a code on screen and speakers with a password. You only enter them once.
 - **Four latency modes**, from a very stable 2 s to an adjustable 80–240 ms. Measure your network first to pick one.
 - **Handy controls**: phone volume keys, notification and Quick Settings tile. The phone is muted while casting, and playback pauses on disconnect.
+- **Two-way volume sync**: when the volume changes on the speaker, by Siri or from an iPhone, the slider in the app follows. Changing HomePod volume from an iPhone is experimental and off by default. Turn it on under Experimental in Settings; song info must be on first.
+- **Recovery after a drop**: with several speakers, the others keep playing when one disconnects, and that one reconnects by itself.
 - **Weak Wi-Fi options**: duplicate audio packets, lossless ALAC compression, scheduled reconnect.
 - **Two interface styles**: Material 3 Expressive with wallpaper colors, or Liquid Glass. Dark mode, English and Chinese.
 - **Update checks** through GitHub Releases. File, package name, version and signature are verified before installing.
@@ -57,6 +59,7 @@ The APK is written to `app/build/outputs/apk/release/app-release.apk`. Without `
 - [airplay2-sender-cpp](https://github.com/akustikrausch/airplay2-sender-cpp) (Apache-2.0): AirPlay 2 wire format and clock setup
 - [pair_ap](https://github.com/ejurgensen/pair_ap) (MIT), [pyatv](https://github.com/postlund/pyatv) (MIT): authentication, pairing and encryption
 - [owntone-server](https://github.com/owntone/owntone-server) (GPL-2.0): audio streaming behavior and song info format
+- [Music Assistant](https://github.com/music-assistant/server) (Apache-2.0): the relay idea behind HomePod volume from an iPhone
 - [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) (Apache-2.0): blur and refraction in the glass style
 - [FFmpeg](https://github.com/FFmpeg/FFmpeg) (LGPL-2.1+): `AlacCodec.kt` is ported from its ALAC encoder
 

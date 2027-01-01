@@ -10,10 +10,12 @@
 
 - **最多同时投 4 台音箱**：每台可单独设为立体声、左声道或右声道，既能一起调音量，也能逐台单独调。
 - **投送中切换音箱**：不用停止再重新授权。
-- **显示歌曲信息**：HomeView 等带屏幕的设备可以显示歌名、歌手、封面和进度，也能在屏幕上暂停和切歌。默认关闭，在「设置 → 播放」中打开，需要通知使用权。
+- **显示歌曲信息**：HomeView 等带屏幕的设备可以显示歌名、歌手、封面和进度，也能在屏幕上暂停和切歌；投送到 HomePod 时，iPhone 上也能看到并控制。默认关闭，在「设置 → 播放」中打开，需要通知使用权。
 - **PIN 和密码**：支持在屏幕上显示配对码的设备，以及设了密码的音箱，输入一次即可。
 - **四档延迟**：从 2 秒的最稳，到 80–240 毫秒可调的极速；可以先测量网络再选择。
 - **控制方便**：手机音量键、通知栏和快捷开关都能用。投送时手机自动静音，断开后自动暂停播放。
+- **音量双向同步**：用音箱、Siri 或 iPhone 改了音量，应用里的滑块会跟着变。用 iPhone 调 HomePod 音量是实验功能，默认关闭，在「设置」的「实验功能」中打开，需要先开启歌曲信息。
+- **断线恢复**：同时投多台时，一台断开不影响其他音箱，断开的那台会自动重连。
 - **弱网优化**：重复发送音频包、ALAC 无损压缩、定时重连。
 - **界面**：可选 Material 3 Expressive 或液态玻璃风格，支持深色模式，提供中文与英文；Material 风格可跟随系统壁纸取色。
 - **自动检查更新**：从 GitHub Releases 下载，安装前校验文件、包名、版本和签名。
@@ -57,6 +59,7 @@ APK 位于 `app/build/outputs/apk/release/app-release.apk`。没有 `keystore.pr
 - [airplay2-sender-cpp](https://github.com/akustikrausch/airplay2-sender-cpp)（Apache-2.0）：AirPlay 2 数据格式与时钟协商
 - [pair_ap](https://github.com/ejurgensen/pair_ap)（MIT）、[pyatv](https://github.com/postlund/pyatv)（MIT）：设备认证、配对与加密
 - [owntone-server](https://github.com/owntone/owntone-server)（GPL-2.0）：音频传输行为、歌曲信息格式
+- [Music Assistant](https://github.com/music-assistant/server)（Apache-2.0）：用 iPhone 调 HomePod 音量的中转思路
 - [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass)（Apache-2.0）：液态玻璃风格的模糊与折射效果
 - [FFmpeg](https://github.com/FFmpeg/FFmpeg)（LGPL-2.1+）：`AlacCodec.kt` 移植自它的 ALAC 编码器
 
