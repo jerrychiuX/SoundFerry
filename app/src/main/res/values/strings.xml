@@ -120,6 +120,9 @@
     <string name="start_volume">Volume when casting starts</string>
     <string name="start_volume_hint">After you stop, the volume returns to this level or lower</string>
     <string name="notification">Notification</string>
+    <string name="experimental">Experimental</string>
+    <string name="homepod_volume">HomePod volume from iPhone</string>
+    <string name="homepod_volume_hint">While casting to a HomePod, adds a remote control relay to your network. Any device on the network can use it to change the volume. An extra device may show up, and it may not work.</string>
     <string name="song_info_group">Song info</string>
     <string name="song_info">Show song on the speaker</string>
     <string name="song_info_hint">Shows the title, artist, and artwork, and lets you pause or skip from the speaker\'s screen. Needs notification access, which Android requires for reading the current song. Notifications aren\'t read.</string>

@@ -282,6 +282,41 @@ object AirplayCrypto {
             return diff == 0
         }
     }
+
+    /** SRP 的接受方。 */
+    class SrpServer(password: String) {
+        val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+        private val b = BigInteger(1, ByteArray(32).also { SecureRandom().nextBytes(it) })
+        private val v: BigInteger
+        private val B: BigInteger
+        private var K: ByteArray? = null
+
+        init {
+            val x = BigInteger(1, sha512(concat(salt, sha512("Pair-Setup:$password".toByteArray()))))
+            v = SRP_G.modPow(x, SRP_N)
+            val k = BigInteger(1, hashTwoPadded(SRP_N, SRP_G))
+            B = k.multiply(v).add(SRP_G.modPow(b, SRP_N)).mod(SRP_N)
+        }
+
+        fun publicB(): ByteArray = nat(B)
+        fun sessionKey(): ByteArray = K!!
+
+        /** 校验对方的证明并返回自己的证明；不符时返回 null。 */
+        fun process(clientA: ByteArray, clientM1: ByteArray): ByteArray? {
+            val A = BigInteger(1, clientA)
+            if (A.mod(SRP_N) == BigInteger.ZERO || A >= SRP_N) return null
+            val u = BigInteger(1, hashTwoPadded(A, B))
+            val key = sha512(nat(A.multiply(v.modPow(u, SRP_N)).modPow(b, SRP_N)))
+            val hN = sha512(nat(SRP_N))
+            val hg = sha512(nat(SRP_G))
+            val hXor = ByteArray(64) { i -> (hN[i].toInt() xor hg[i].toInt()).toByte() }
+            val hI = sha512("Pair-Setup".toByteArray(Charsets.US_ASCII))
+            val m1 = sha512(concat(hXor, hI, salt, nat(A), nat(B), key))
+            if (!MessageDigest.isEqual(m1, clientM1)) return null
+            K = key
+            return sha512(concat(nat(A), m1, key))
+        }
+    }
 }
 
 // ---- HomeKit TLV8 ----------------------------------------------------------

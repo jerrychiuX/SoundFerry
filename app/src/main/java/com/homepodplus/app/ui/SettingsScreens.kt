@@ -342,6 +342,16 @@ private fun PlaybackPage(ui: CastController.UiState, onNavigate: (SettingsPage) 
             }
         )
     )
+    if (app.songInfo && songAccess) {
+        SettingsGroup(
+            stringResource(R.string.experimental),
+            listOf(
+                switchRow(
+                    stringResource(R.string.homepod_volume), stringResource(R.string.homepod_volume_hint), app.homePodVolume
+                ) { AppSettings.setHomePodVolume(context, it) }
+            )
+        )
+    }
     SettingsGroup(
         stringResource(R.string.notification),
         listOf(

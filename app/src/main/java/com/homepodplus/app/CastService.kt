@@ -19,6 +19,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import com.homepodplus.app.airplay.AirplayDevice
+import com.homepodplus.app.airplay.ControlRelay
 import android.view.KeyEvent
 import com.homepodplus.app.airplay.MediaRemote
 import com.homepodplus.app.airplay.RaopSender
@@ -29,6 +30,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -232,6 +235,11 @@ class CastService : Service() {
                 if (st.streaming && !stopping) {
                     updateLiveNotification()
                 }
+            }
+        }
+        scope.launch {
+            AppSettings.state.map { it.homePodVolume }.distinctUntilChanged().collect { on ->
+                for (sender in activeSenders.toList()) sender.useRelay(on)
             }
         }
         scope.launch {
@@ -463,6 +471,8 @@ class CastService : Service() {
             robustMode = CastController.state.value.robustMode
             alacOn = CastController.state.value.alacOn
             initialVolumePct = CastController.state.value.let { it.dualConfig.calculateVolume(index, it.volume) }.toDouble()
+            openRelay = { group -> startRelay(device, index, gen, group) }
+            useRelay(AppSettings.state.value.homePodVolume)
         }
     }
 
@@ -513,6 +523,26 @@ class CastService : Service() {
                 }
             }
         }
+    }
+
+    private fun startRelay(device: AirplayDevice, index: Int, gen: Int, group: String): ControlRelay {
+        val log = { message: String -> CastController.addLog("[${device.name}] $message") }
+        return ControlRelay(
+            host = device.host,
+            port = device.port,
+            groupId = group,
+            volume = { CastController.state.value.let { it.dualConfig.calculateVolume(index, it.volume) } / 100f },
+            onVolume = { level ->
+                uiHandler.post {
+                    if (gen == sessionGeneration && !stopping) {
+                        CastController.adoptSpeakerVolume(index, level)
+                        CastController.saveSpeakerVolumes()
+                    }
+                }
+            },
+            advertise = ControlRelay.nsd(this, log),
+            log = log
+        ).also { it.start() }
     }
 
     private fun retarget() {

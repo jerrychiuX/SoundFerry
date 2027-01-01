@@ -120,6 +120,9 @@
     <string name="start_volume">开始投送时的音量</string>
     <string name="start_volume_hint">每次停止后，音量会回到不高于这个值</string>
     <string name="notification">通知</string>
+    <string name="experimental">实验功能</string>
+    <string name="homepod_volume">用 iPhone 调 HomePod 音量</string>
+    <string name="homepod_volume_hint">投放到 HomePod 时，在局域网里添加一个遥控中转，同一网络中的设备都能用它控制音量。可能会多显示一台设备，也可能不起作用。</string>
     <string name="song_info_group">歌曲信息</string>
     <string name="song_info">在音箱上显示歌曲</string>
     <string name="song_info_hint">显示歌名、歌手和封面，也能在音箱屏幕上暂停和切歌。系统要求开启通知使用权才能读取当前歌曲，不会读取通知内容。</string>

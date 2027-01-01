@@ -263,6 +263,18 @@ object LogText {
         事件帧解密成功 len={} => Event frame decrypted len={}
         音箱操作: {} => Speaker control: {}
         音箱上的音量改为 {}% => Volume changed on the speaker to {}%
+        HomePod 遥控中转已启动，端口 {} => HomePod remote relay started on port {}
+        HomePod 遥控中转不可用: {} => HomePod remote relay unavailable: {}
+        HomePod 没有加入本次投送的遥控组 (gid={}) => The HomePod did not join this cast's remote group (gid={})
+        HomePod 拒绝了遥控配对 (HTTP {}) => The HomePod refused remote pairing (HTTP {})
+        HomePod 没有返回设备信息 (HTTP {}) => The HomePod returned no device info (HTTP {})
+        遥控请求: {} => Remote request: {}
+        遥控连接断开: {} => Remote connection closed: {}
+        遥控通道没有接通: {} => Remote channel did not connect: {}
+        遥控通道断开: {} => Remote channel closed: {}
+        遥控设备已连接: {} => Remote device connected: {}
+        遥控中转已在局域网公布: {} => Remote relay published on the network: {}
+        遥控中转公布失败: {} => Could not publish the remote relay: {}
         其他音箱继续播放，{} 秒后自动重连 => The other speakers keep playing, reconnecting in {} s
         其他音箱继续播放，等它空闲后自动重连 => The other speakers keep playing, reconnecting when this one is free
         不再自动重连，可在投送页重新连接 => No longer reconnecting automatically, reconnect from the Cast page

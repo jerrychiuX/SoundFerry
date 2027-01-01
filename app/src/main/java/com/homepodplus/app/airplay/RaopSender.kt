@@ -200,6 +200,33 @@ class RaopSender(
     /** 建立会话前设置：声明本机能接收音箱转来的播放控制。 */
     @Volatile
     var songInfo = false
+    /** 开始推流后用本次的组编号开启 HomePod 遥控中转，断开时关闭；不需要时为空。 */
+    @Volatile
+    var openRelay: ((groupId: String) -> java.io.Closeable)? = null
+    private val relayLock = Any()
+    private var relay: java.io.Closeable? = null
+    private var relayOn = false
+    private var relayReady = false
+
+    /** 投送途中也可以随时开关遥控中转。 */
+    fun useRelay(on: Boolean) = synchronized(relayLock) {
+        relayOn = on
+        updateRelay()
+    }
+
+    private fun setRelayReady(ready: Boolean) = synchronized(relayLock) {
+        relayReady = ready
+        updateRelay()
+    }
+
+    private fun updateRelay() {
+        if (relayOn && relayReady) {
+            if (relay == null) relay = openRelay?.invoke(groupUuid)
+        } else {
+            relay?.close()
+            relay = null
+        }
+    }
     /** 音箱是否接受 MediaRemote 消息；拒绝后不再发送。 */
     @Volatile
     private var mediaRemoteOk = true
@@ -1065,6 +1092,11 @@ class RaopSender(
         startDelayedSends()
         listener.onLog("正在推流: 44.1kHz 16bit 立体声 -> ${device.name}（预缓冲 ${latencyFrames / RATE}.${(latencyFrames % RATE) * 10 / RATE}s）")
         listener.onLog("ALAC 压缩编码已启用（逐包自校验，失败自动回退未压缩）")
+        if (songInfo && controlEncrypted) {
+            setRelayReady(true)
+            // 启动期间可能已经停止
+            if (!running) setRelayReady(false)
+        }
         listener.onStarted()
     }
 
@@ -2338,6 +2370,7 @@ class RaopSender(
     }
 
     private fun closeAll() {
+        setRelayReady(false)
         masterClock?.stop()
         masterClock = null
         synchronized(delayedLock) {

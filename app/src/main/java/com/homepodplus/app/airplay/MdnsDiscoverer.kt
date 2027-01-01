@@ -542,6 +542,8 @@ class MdnsDiscoverer(
     /** 记录扫描结果，并去掉同一设备改名前的条目。 */
     @Synchronized
     private fun save(key: String, dev: AirplayDevice) {
+        // 本机或别的手机开启的遥控中转，不是音箱
+        if (ControlRelay.isRelay(dev.name)) return
         val renamed = devices.entries.removeAll { isRenamed(it.value, dev) }
         val changed = devices.put(key, dev) != dev
         if (renamed || changed) listener(devices.values.toList())

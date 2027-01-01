@@ -21,6 +21,8 @@ object AppSettings {
         val autoCheckUpdate: Boolean = true,
         /** 在音箱上显示歌曲信息；还需要用户授予通知使用权。 */
         val songInfo: Boolean = false,
+        /** 实验功能：投送到 HomePod 时开启遥控中转，让 iPhone 能调音量。依赖 [songInfo]。 */
+        val homePodVolume: Boolean = false,
         /** 首次设置引导已完成或已跳过。 */
         val setupDone: Boolean = false,
         /** 已经解释过为什么要共享屏幕。 */
@@ -33,6 +35,7 @@ object AppSettings {
     private const val KEY_DYNAMIC = "dynamic_color"
     private const val KEY_AUTO_UPDATE = "auto_check_update"
     private const val KEY_SONG_INFO = "song_info"
+    private const val KEY_HOMEPOD_VOLUME = "homepod_volume"
     private const val KEY_SETUP_DONE = "setup_done"
     private const val KEY_SHARE_EXPLAINED = "share_explained"
 
@@ -49,6 +52,7 @@ object AppSettings {
             dynamicColor = p.getBoolean(KEY_DYNAMIC, true),
             autoCheckUpdate = p.getBoolean(KEY_AUTO_UPDATE, true),
             songInfo = p.getBoolean(KEY_SONG_INFO, false),
+            homePodVolume = p.getBoolean(KEY_HOMEPOD_VOLUME, false),
             setupDone = p.getBoolean(KEY_SETUP_DONE, false),
             shareExplained = p.getBoolean(KEY_SHARE_EXPLAINED, false)
         )
@@ -87,6 +91,11 @@ object AppSettings {
     fun setSongInfo(context: Context, on: Boolean) {
         prefs(context).edit().putBoolean(KEY_SONG_INFO, on).apply()
         _state.update { it.copy(songInfo = on) }
+    }
+
+    fun setHomePodVolume(context: Context, on: Boolean) {
+        prefs(context).edit().putBoolean(KEY_HOMEPOD_VOLUME, on).apply()
+        _state.update { it.copy(homePodVolume = on) }
     }
 
     fun finishSetup(context: Context) {
