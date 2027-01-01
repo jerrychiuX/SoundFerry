@@ -10,6 +10,7 @@ Requires Android 10 or later. No root needed.
 
 - **Up to 4 speakers at once**: set each one to stereo, left or right, and adjust volume together or one speaker at a time.
 - **Switch speakers while casting**, without stopping or granting permission again.
+- **Song info on the speaker**: devices with a screen, such as HomeView, can show the title, artist, artwork and progress, and let you pause or skip. Off by default. Turn it on under Settings → Playback; it needs notification access.
 - **PINs and passwords** for devices that show a code on screen and speakers with a password. You only enter them once.
 - **Four latency modes**, from a very stable 2 s to an adjustable 80–240 ms. Measure your network first to pick one.
 - **Handy controls**: phone volume keys, notification and Quick Settings tile. The phone is muted while casting, and playback pauses on disconnect.

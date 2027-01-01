@@ -13,8 +13,8 @@ android {
         applicationId "io.github.jerrychiux.soundferry"
         minSdk 29
         targetSdk 36
-        versionCode 302
-        versionName "3.0.2"
+        versionCode 310
+        versionName "3.1.0"
         // 自动更新的来源仓库
         buildConfigField "String", "UPDATE_REPO", "\"jerrychiuX/SoundFerry\""
     }
