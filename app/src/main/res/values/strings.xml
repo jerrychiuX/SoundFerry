@@ -72,6 +72,9 @@
     <string name="playback_summary">Latency: %1$s, volume keys, notification</string>
     <string name="advanced_summary">Weak Wi-Fi, scheduled reconnect</string>
     <string name="appearance">Appearance</string>
+    <string name="ui_style">Style</string>
+    <string name="style_material">Material</string>
+    <string name="style_glass">Glass</string>
     <string name="theme">Theme</string>
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
@@ -206,6 +209,7 @@
     <string name="credit_pyatv">postlund · MIT\nPairing and encryption conventions</string>
     <string name="credit_owntone">OwnTone · GPL-2.0\nAudio streaming behavior and song info format</string>
     <string name="credit_ffmpeg">FFmpeg · LGPL-2.1+\nThe ALAC encoder is ported from here and stays under LGPL-2.1+</string>
+    <string name="credit_glass">Kyant · Apache-2.0\nGlass blur and refraction effects</string>
     <string name="credit_androidx">Google · Apache-2.0</string>
     <string name="credit_bouncycastle">The Legion of the Bouncy Castle · MIT</string>
     <string name="credits_license">This app is open source under Apache-2.0. Thank you to every author above.</string>

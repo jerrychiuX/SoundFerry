@@ -57,6 +57,7 @@ APK 位于 `app/build/outputs/apk/release/app-release.apk`。没有 `keystore.pr
 - [airplay2-sender-cpp](https://github.com/akustikrausch/airplay2-sender-cpp)（Apache-2.0）：AirPlay 2 数据格式与时钟协商
 - [pair_ap](https://github.com/ejurgensen/pair_ap)（MIT）、[pyatv](https://github.com/postlund/pyatv)（MIT）：设备认证、配对与加密
 - [owntone-server](https://github.com/owntone/owntone-server)（GPL-2.0）：音频传输行为、歌曲信息格式
+- [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass)（Apache-2.0）：液态玻璃风格的模糊与折射效果
 - [FFmpeg](https://github.com/FFmpeg/FFmpeg)（LGPL-2.1+）：`AlacCodec.kt` 移植自它的 ALAC 编码器
 
 ## 许可证

@@ -9,10 +9,14 @@ import kotlinx.coroutines.flow.update
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
+/** 界面风格：Material 3 Expressive，或 iOS 那样的液态玻璃。 */
+enum class UiStyle { MATERIAL, GLASS }
+
 /** 与投送无关的应用偏好。 */
 object AppSettings {
     data class State(
         val themeMode: ThemeMode = ThemeMode.SYSTEM,
+        val uiStyle: UiStyle = UiStyle.MATERIAL,
         val dynamicColor: Boolean = true,
         val autoCheckUpdate: Boolean = true,
         /** 在音箱上显示歌曲信息；还需要用户授予通知使用权。 */
@@ -25,6 +29,7 @@ object AppSettings {
 
     private const val PREFS = "app_settings"
     private const val KEY_THEME = "theme_mode"
+    private const val KEY_STYLE = "ui_style"
     private const val KEY_DYNAMIC = "dynamic_color"
     private const val KEY_AUTO_UPDATE = "auto_check_update"
     private const val KEY_SONG_INFO = "song_info"
@@ -40,6 +45,7 @@ object AppSettings {
         val p = prefs(context)
         _state.value = State(
             themeMode = ThemeMode.entries.firstOrNull { it.name == p.getString(KEY_THEME, null) } ?: ThemeMode.SYSTEM,
+            uiStyle = UiStyle.entries.firstOrNull { it.name == p.getString(KEY_STYLE, null) } ?: UiStyle.MATERIAL,
             dynamicColor = p.getBoolean(KEY_DYNAMIC, true),
             autoCheckUpdate = p.getBoolean(KEY_AUTO_UPDATE, true),
             songInfo = p.getBoolean(KEY_SONG_INFO, false),
@@ -61,6 +67,11 @@ object AppSettings {
                 }
             )
         }
+    }
+
+    fun setUiStyle(context: Context, style: UiStyle) {
+        prefs(context).edit().putString(KEY_STYLE, style.name).apply()
+        _state.update { it.copy(uiStyle = style) }
     }
 
     fun setDynamicColor(context: Context, on: Boolean) {

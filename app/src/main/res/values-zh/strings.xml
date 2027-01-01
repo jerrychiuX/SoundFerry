@@ -72,6 +72,9 @@
     <string name="playback_summary">延迟：%1$s，音量按键与通知</string>
     <string name="advanced_summary">弱网优化、定时重连</string>
     <string name="appearance">外观</string>
+    <string name="ui_style">风格</string>
+    <string name="style_material">Material</string>
+    <string name="style_glass">液态玻璃</string>
     <string name="theme">主题</string>
     <string name="theme_system">系统</string>
     <string name="theme_light">浅色</string>
@@ -206,6 +209,7 @@
     <string name="credit_pyatv">postlund · MIT\n配对与加密的约定</string>
     <string name="credit_owntone">OwnTone · GPL-2.0\n音频传输行为、歌曲信息格式</string>
     <string name="credit_ffmpeg">FFmpeg · LGPL-2.1+\nALAC 编码器移植自这里，该文件沿用 LGPL-2.1+</string>
+    <string name="credit_glass">Kyant · Apache-2.0\n液态玻璃的模糊与折射效果</string>
     <string name="credit_androidx">Google · Apache-2.0</string>
     <string name="credit_bouncycastle">The Legion of the Bouncy Castle · MIT</string>
     <string name="credits_license">本应用以 Apache-2.0 许可证开源。感谢以上每一位作者。</string>

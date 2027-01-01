@@ -331,7 +331,7 @@ object DetailedLogger {
                 val summaryEntry = ZipEntry("EXPORT_SUMMARY.txt")
                 zos.putNextEntry(summaryEntry)
                 val summaryContent = buildExportSummary(context, sessions)
-                zos.write(summaryContent.toByteArray(Charsets.UTF_8))
+                zos.write(summaryContent.lines().joinToString("\n") { LogText.localizedFileLine(context, it) }.toByteArray(Charsets.UTF_8))
                 zos.closeEntry()
 
                 // 2. 添加所有保存的会话日志文件（最多 3 个）
@@ -339,8 +339,8 @@ object DetailedLogger {
                     if (session.file.exists() && session.file.length() > 0) {
                         val entry = ZipEntry("sessions/${session.file.name}")
                         zos.putNextEntry(entry)
-                        session.file.inputStream().use { input ->
-                            input.copyTo(zos)
+                        session.file.useLines { lines ->
+                            lines.forEach { zos.write((LogText.localizedFileLine(context, it) + "\n").toByteArray(Charsets.UTF_8)) }
                         }
                         zos.closeEntry()
                     }
@@ -399,7 +399,7 @@ object DetailedLogger {
         sb.appendLine("================================================================================")
         sb.appendLine("SoundFerry 详细诊断日志 (Detailed Diagnostic Log Session)")
         sb.appendLine("================================================================================")
-        sb.appendLine("应用版本 (App Version)      : v2.2.0 (versionCode 220)")
+        sb.appendLine("应用版本 (App Version)      : v${BuildConfig.VERSION_NAME} (versionCode ${BuildConfig.VERSION_CODE})")
         sb.appendLine("记录开始时间 (Start Time)   : ${sdf.format(Date(startTimeMs))}")
         sb.appendLine("设备品牌 (Brand/Manuf.)     : ${Build.MANUFACTURER} / ${Build.BRAND}")
         sb.appendLine("设备型号 (Model/Device)     : ${Build.MODEL} (${Build.DEVICE}, ${Build.PRODUCT})")
@@ -453,7 +453,7 @@ object DetailedLogger {
         sb.appendLine("SoundFerry 详细诊断日志汇总包 (Export Summary)")
         sb.appendLine("================================================================================")
         sb.appendLine("导出时间 (Export Time)   : ${sdf.format(Date())}")
-        sb.appendLine("应用版本 (App Version)   : v2.2.0 (versionCode 220)")
+        sb.appendLine("应用版本 (App Version)   : v${BuildConfig.VERSION_NAME} (versionCode ${BuildConfig.VERSION_CODE})")
         sb.appendLine("设备型号 (Device Model)  : ${Build.MANUFACTURER} ${Build.MODEL}")
         sb.appendLine("系统版本 (Android OS)    : Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
         sb.appendLine("包含会话数 (Session Qty) : ${sessions.size} / 3")

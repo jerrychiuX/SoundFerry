@@ -28,6 +28,7 @@ import com.homepodplus.app.R
 
 @Composable
 fun AppNavBar(inSettings: Boolean, onCast: () -> Unit, onSettings: () -> Unit) {
+    if (LocalGlass.current != null) return GlassNavBar(inSettings, onCast, onSettings)
     val view = LocalView.current
     var castTaps by remember { mutableIntStateOf(0) }
     var settingsTaps by remember { mutableIntStateOf(0) }

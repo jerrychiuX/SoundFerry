@@ -1,10 +1,16 @@
 package com.homepodplus.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -16,11 +22,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -35,6 +43,7 @@ import com.homepodplus.app.CastController
 import com.homepodplus.app.DetailedLogger
 import com.homepodplus.app.R
 import com.homepodplus.app.update.UpdateManager
+import kotlinx.coroutines.launch
 
 @Composable
 fun AppRoot(onStartCast: () -> Unit, onAllowLocalNetwork: () -> Unit, onAllowNotifications: () -> Unit) {
@@ -67,70 +76,37 @@ fun AppRoot(onStartCast: () -> Unit, onAllowLocalNetwork: () -> Unit, onAllowNot
         page = page?.parent
     }
 
-    // 每个页面各自保留折叠状态
-    val scroll = key(page) { TopAppBarDefaults.exitUntilCollapsedScrollBehavior() }
     val inSettings = page != null
+    // 每个页面各自保留滚动位置和标题折叠状态，返回时停在原处
+    val homeScroll = rememberScrollState()
+    val scrolls = SettingsPage.entries.associateWith { key(it) { rememberScrollState() } }
+    val bars = SettingsPage.entries.associateWith { key(it) { rememberTopAppBarState() } }
+    val scope = rememberCoroutineScope()
+    val open = { to: SettingsPage ->
+        // 进入子页时从顶部开始
+        if (pageMotion(page, to) == PageMotion.FORWARD) {
+            scope.launch { scrolls.getValue(to).scrollTo(0) }
+            bars.getValue(to).run { heightOffset = 0f; contentOffset = 0f }
+        }
+        page = to
+    }
 
     val startCast = { if (settings.shareExplained) onStartCast() else explainingShare = true }
 
-    Scaffold(
-        modifier = Modifier
-            .fillMaxSize()
-            .then(if (inSettings) Modifier.nestedScroll(scroll.nestedScrollConnection) else Modifier),
-        // 与系统设置一致：页面用 surfaceContainer，卡片用 surfaceBright
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        topBar = {
-            val barColors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
-            )
-            val current = page
-            if (current == null) {
-                TopAppBar(
-                    title = { Text(stringResource(R.string.app_name)) },
-                    colors = barColors,
-                    actions = {
-                        if (logger.isRecording) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                TextButton(onClick = { DetailedLogger.stopRecording(context) }) {
-                                    Text(
-                                        stringResource(R.string.recording_banner, formatClock(logger.remainingSeconds.toLong())),
-                                        color = MaterialTheme.colorScheme.error
-                                    )
-                                }
-                            }
-                        }
-                        CastButton(
-                            ui,
-                            onStart = startCast,
-                            onStop = { CastController.stop(context) },
-                            modifier = Modifier.padding(end = 12.dp)
-                        )
-                    }
-                )
-            } else {
-                LargeFlexibleTopAppBar(
-                    title = { Text(stringResource(current.title)) },
-                    navigationIcon = {
-                        if (current != SettingsPage.MAIN) {
-                            IconButton(onClick = { page = current.parent }) {
-                                Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back))
-                            }
-                        }
-                    },
-                    colors = barColors,
-                    scrollBehavior = scroll
+    val recording: @Composable () -> Unit = {
+        if (logger.isRecording) {
+            TextButton(onClick = { DetailedLogger.stopRecording(context) }) {
+                Text(
+                    stringResource(R.string.recording_banner, formatClock(logger.remainingSeconds.toLong())),
+                    color = MaterialTheme.colorScheme.error
                 )
             }
-        },
-        bottomBar = {
-            AppNavBar(inSettings, onCast = { page = null }, onSettings = { page = SettingsPage.MAIN })
         }
-    ) { padding ->
-        val content = Modifier
-            .padding(padding)
-            .consumeWindowInsets(padding)
-        val current = page
+    }
+    val bottomBar: @Composable () -> Unit = {
+        AppNavBar(inSettings, onCast = { page = null }, onSettings = { open(SettingsPage.MAIN) })
+    }
+    val pageContent: @Composable (SettingsPage?, Modifier, PaddingValues) -> Unit = { current, content, inner ->
         if (current == null) {
             HomeScreen(
                 ui = ui,
@@ -139,16 +115,84 @@ fun AppRoot(onStartCast: () -> Unit, onAllowLocalNetwork: () -> Unit, onAllowNot
                 onStop = { CastController.stop(context) },
                 onPickSpeaker = { picking = true },
                 onAllowLocalNetwork = onAllowLocalNetwork,
-                onOpenLatency = { page = SettingsPage.PLAYBACK },
-                onOpenUpdate = { page = SettingsPage.ABOUT },
+                onOpenLatency = { open(SettingsPage.PLAYBACK) },
+                onOpenUpdate = { open(SettingsPage.ABOUT) },
                 onSkipUpdate = { UpdateManager.skip(context, it.version) },
-                modifier = content
+                modifier = content,
+                scroll = homeScroll,
+                contentPadding = inner
             )
         } else {
-            // key：进入子页时从顶部开始
-            key(current) {
-                SettingsScreen(current, ui, { page = it }, { picking = true }, content)
-            }
+            SettingsScreen(current, ui, open, { picking = true }, content, scrolls.getValue(current), inner)
+        }
+    }
+
+    if (LocalGlass.current != null) {
+        GlassPage(
+            title = stringResource(page?.title ?: R.string.app_name),
+            home = !inSettings,
+            live = ui.connected,
+            largeTitle = page == SettingsPage.MAIN,
+            scroll = page?.let { scrolls.getValue(it) } ?: homeScroll,
+            onBack = page?.takeIf { it != SettingsPage.MAIN }?.let { { page = it.parent } },
+            actions = {
+                AnimatedVisibility(!inSettings, enter = fadeIn(), exit = fadeOut()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        recording()
+                        CastButton(ui, onStart = startCast, onStop = { CastController.stop(context) })
+                    }
+                }
+            },
+            bottomBar = bottomBar
+        ) { inner -> AnimatedPage(page) { pageContent(it, Modifier, inner) } }
+    } else Scaffold(
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        contentWindowInsets = WindowInsets(0),
+        bottomBar = bottomBar
+    ) { outer ->
+        AnimatedPage(page, Modifier.padding(outer).consumeWindowInsets(outer)) { current ->
+            val scroll = current?.let { TopAppBarDefaults.exitUntilCollapsedScrollBehavior(bars.getValue(it)) }
+            Scaffold(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (scroll != null) Modifier.nestedScroll(scroll.nestedScrollConnection) else Modifier),
+                // 与系统设置一致：页面用 surfaceContainer，卡片用 surfaceBright
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                topBar = {
+                    val barColors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
+                    )
+                    if (current == null) {
+                        TopAppBar(
+                            title = { Text(stringResource(R.string.app_name)) },
+                            colors = barColors,
+                            actions = {
+                                recording()
+                                CastButton(
+                                    ui,
+                                    onStart = startCast,
+                                    onStop = { CastController.stop(context) },
+                                    modifier = Modifier.padding(end = 12.dp)
+                                )
+                            }
+                        )
+                    } else {
+                        LargeFlexibleTopAppBar(
+                            title = { Text(stringResource(current.title)) },
+                            navigationIcon = {
+                                if (current != SettingsPage.MAIN) {
+                                    IconButton(onClick = { page = current.parent }) {
+                                        Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back))
+                                    }
+                                }
+                            },
+                            colors = barColors,
+                            scrollBehavior = scroll
+                        )
+                    }
+                }
+            ) { padding -> pageContent(current, Modifier.padding(padding).consumeWindowInsets(padding), PaddingValues()) }
         }
     }
 

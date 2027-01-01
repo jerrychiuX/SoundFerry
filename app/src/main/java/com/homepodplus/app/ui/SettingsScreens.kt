@@ -5,14 +5,16 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
 import android.os.Build
 import android.provider.Settings
+import android.widget.Toast
 import androidx.annotation.StringRes
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,10 +42,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -54,10 +58,12 @@ import com.homepodplus.app.BuildConfig
 import com.homepodplus.app.CastController
 import com.homepodplus.app.DetailedLogger
 import com.homepodplus.app.LatencyProber
+import com.homepodplus.app.LogText
 import com.homepodplus.app.NowPlaying
 import com.homepodplus.app.R
 import com.homepodplus.app.SpeakerChannel
 import com.homepodplus.app.ThemeMode
+import com.homepodplus.app.UiStyle
 import com.homepodplus.app.airplay.RaopSender.LatencyMode
 import com.homepodplus.app.update.ReleaseInfo
 import com.homepodplus.app.update.UpdateManager
@@ -86,13 +92,16 @@ fun SettingsScreen(
     ui: CastController.UiState,
     onNavigate: (SettingsPage) -> Unit,
     onPickSpeaker: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    scroll: ScrollState = rememberScrollState(),
+    contentPadding: PaddingValues = PaddingValues()
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scroll)
+            .padding(contentPadding)
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(24.dp),
@@ -100,6 +109,9 @@ fun SettingsScreen(
                 .widthIn(max = 640.dp)
                 .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 32.dp)
         ) {
+            if (LocalGlass.current != null && page == SettingsPage.MAIN) {
+                Text(stringResource(page.title), style = LargeTitle, modifier = Modifier.padding(start = 4.dp).semantics { heading() })
+            }
             when (page) {
                 SettingsPage.MAIN -> MainPage(ui, onNavigate)
                 SettingsPage.SPEAKERS -> SpeakersPage(ui, onPickSpeaker)
@@ -117,6 +129,7 @@ fun SettingsScreen(
 private fun MainPage(ui: CastController.UiState, onNavigate: (SettingsPage) -> Unit) {
     val context = LocalContext.current
     val settings by AppSettings.state.collectAsState()
+    val dark = isAppInDarkTheme(settings)
     val update by UpdateManager.state.collectAsState()
     @Composable
     fun link(page: SettingsPage, subtitle: String, icon: Int) =
@@ -142,20 +155,35 @@ private fun MainPage(ui: CastController.UiState, onNavigate: (SettingsPage) -> U
         stringResource(R.string.appearance),
         buildList {
             add(contentRow {
+                Text(stringResource(R.string.ui_style))
+                ChoiceGroup(
+                    options = listOf(UiStyle.MATERIAL to stringResource(R.string.style_material), UiStyle.GLASS to stringResource(R.string.style_glass)),
+                    selected = settings.uiStyle,
+                    afterSliding = true,
+                    // 用新风格自己的动效
+                    onSelect = { style -> if (style != settings.uiStyle) revealTheme(context, style, 100) { AppSettings.setUiStyle(context, style) } }
+                )
+            })
+            add(contentRow {
                 Text(stringResource(R.string.theme))
                 ChoiceGroup(
                     options = listOf(ThemeMode.SYSTEM to stringResource(R.string.theme_system), ThemeMode.LIGHT to stringResource(R.string.theme_light), ThemeMode.DARK to stringResource(R.string.theme_dark)),
                     selected = settings.themeMode,
+                    afterSliding = true,
                     onSelect = { mode ->
                         // 跟随系统时，要等系统通知后才知道是深色还是浅色
                         val settle = if (mode == ThemeMode.SYSTEM) 200L else 50L
-                        if (mode != settings.themeMode) crossfadeTheme(context, settle) { AppSettings.setThemeMode(context, mode) }
+                        val apply = { AppSettings.setThemeMode(context, mode) }
+                        // 深浅没有变化时不播放动效
+                        if (willBeDark(context, mode) == dark) apply()
+                        else revealTheme(context, settings.uiStyle, settle, fade = settings.uiStyle == UiStyle.GLASS, change = apply)
                     }
                 )
             })
-            if (supportsDynamicColor) {
+            // 液态玻璃固定用 iOS 配色
+            if (supportsDynamicColor && settings.uiStyle == UiStyle.MATERIAL) {
                 add(switchRow(stringResource(R.string.dynamic_color), checked = settings.dynamicColor) {
-                    crossfadeTheme(context) { AppSettings.setDynamicColor(context, it) }
+                    revealTheme(context, settings.uiStyle) { AppSettings.setDynamicColor(context, it) }
                 })
             }
             if (Build.VERSION.SDK_INT >= 33) {
@@ -456,7 +484,7 @@ private fun DiagnosticsPage(ui: CastController.UiState) {
         stringResource(R.string.run_log),
         listOf(contentRow {
             Text(
-                ui.logs.takeLast(40).joinToString("\n").ifEmpty { stringResource(R.string.log_empty) },
+                ui.logs.takeLast(40).joinToString("\n") { LogText.localized(context, it) }.ifEmpty { stringResource(R.string.log_empty) },
                 style = MaterialTheme.typography.bodySmall,
                 fontFamily = FontFamily.Monospace,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -470,7 +498,7 @@ private fun DiagnosticsPage(ui: CastController.UiState) {
                     enabled = ui.logs.isNotEmpty(),
                     onClick = {
                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        clipboard.setPrimaryClip(ClipData.newPlainText("log", ui.logs.joinToString("\n")))
+                        clipboard.setPrimaryClip(ClipData.newPlainText("log", ui.logs.joinToString("\n") { LogText.localized(context, it) }))
                         Toast.makeText(context, context.getString(R.string.log_copied), Toast.LENGTH_SHORT).show()
                     }
                 ) { Text(stringResource(R.string.copy)) }
@@ -534,7 +562,8 @@ private val CREDITS = listOf(
         Credit("FFmpeg", R.string.credit_ffmpeg, "https://github.com/FFmpeg/FFmpeg")
     ),
     R.string.credits_libraries to listOf(
-        Credit("AndroidX · Jetpack Compose", R.string.credit_androidx, "https://github.com/androidx/androidx"),
+        Credit("AndroidLiquidGlass", R.string.credit_glass, "https://github.com/Kyant0/AndroidLiquidGlass"),
+    Credit("AndroidX · Jetpack Compose", R.string.credit_androidx, "https://github.com/androidx/androidx"),
         Credit("Material Symbols", R.string.credit_androidx, "https://github.com/google/material-design-icons"),
         Credit("Bouncy Castle", R.string.credit_bouncycastle, "https://github.com/bcgit/bc-java")
     )

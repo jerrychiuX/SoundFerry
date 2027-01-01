@@ -57,6 +57,7 @@ The APK is written to `app/build/outputs/apk/release/app-release.apk`. Without `
 - [airplay2-sender-cpp](https://github.com/akustikrausch/airplay2-sender-cpp) (Apache-2.0): AirPlay 2 wire format and clock setup
 - [pair_ap](https://github.com/ejurgensen/pair_ap) (MIT), [pyatv](https://github.com/postlund/pyatv) (MIT): authentication, pairing and encryption
 - [owntone-server](https://github.com/owntone/owntone-server) (GPL-2.0): audio streaming behavior and song info format
+- [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) (Apache-2.0): blur and refraction in the glass style
 - [FFmpeg](https://github.com/FFmpeg/FFmpeg) (LGPL-2.1+): `AlacCodec.kt` is ported from its ALAC encoder
 
 ## License

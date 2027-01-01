@@ -5,10 +5,12 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.PointF
 import android.media.projection.MediaProjectionConfig
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Bundle
+import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -20,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
 import com.homepodplus.app.ui.AppRoot
 import com.homepodplus.app.ui.AppTheme
+import com.homepodplus.app.ui.LastTouch
 import com.homepodplus.app.ui.isAppInDarkTheme
 import com.homepodplus.app.ui.openAppSettings
 import com.homepodplus.app.update.UpdateManager
@@ -71,7 +74,7 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
                 onDispose {}
             }
-            AppTheme(dark, settings.dynamicColor) {
+            AppTheme(dark, settings.dynamicColor, settings.uiStyle) {
                 AppRoot(
                     onStartCast = ::startCast,
                     onAllowLocalNetwork = ::allowLocalNetwork,
@@ -79,6 +82,11 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) LastTouch.point = PointF(event.x, event.y)
+        return super.dispatchTouchEvent(event)
     }
 
     /** 深浅色变化时不重建界面，避免闪屏；Compose 会自行更新，这里只需更新窗口背景。 */

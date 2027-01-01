@@ -1,6 +1,7 @@
 package com.homepodplus.app.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -27,17 +29,17 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -63,7 +65,10 @@ fun HomeScreen(
     onOpenLatency: () -> Unit,
     onOpenUpdate: () -> Unit,
     onSkipUpdate: (ReleaseInfo) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    scroll: ScrollState = rememberScrollState(),
+    /** 液态玻璃风格下，内容要从标题栏和标签栏下面穿过。 */
+    contentPadding: PaddingValues = PaddingValues()
 ) {
     val view = LocalView.current
     val busy = ui.streaming || ui.connecting
@@ -71,6 +76,8 @@ fun HomeScreen(
     val configured = ui.dualConfig.isConfigured
     // 多台音箱的音量滑块要占不少高度
     val compact = ui.dualConfig.activeSpeakers.size > 1
+    val needSpeaker = !configured && !busy
+    val glass = LocalGlass.current != null
     val error = if (busy) null else explainError(ui.lastError, rememberReadiness())
 
     Column(modifier = modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -78,9 +85,10 @@ fun HomeScreen(
             // 内容多时只滚动这一部分
             Column(
                 modifier = Modifier
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scroll)
                     .heightIn(min = maxHeight)
                     .widthIn(max = 560.dp)
+                    .padding(top = contentPadding.calculateTopPadding(), bottom = if (needSpeaker) 0.dp else contentPadding.calculateBottomPadding())
                     .padding(horizontal = 20.dp, vertical = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceBetween
@@ -158,6 +166,14 @@ fun HomeScreen(
                     }
                     Spacer(Modifier.size(16.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val latency = "${latencyTitle(ui.latencyMode)} · ${latencyDelay(ui.latencyMode, ui.customLatencyMs)}"
+                        if (glass) {
+                            if (names.isNotEmpty()) {
+                                GlassChip(stringResource(R.string.switch_speaker), R.drawable.ic_speaker, !busy || ui.connected, onPickSpeaker)
+                            }
+                            GlassChip(latency, R.drawable.ic_tune, onClick = onOpenLatency)
+                            return@Row
+                        }
                         if (names.isNotEmpty()) {
                             AssistChip(
                                 onClick = onPickSpeaker,
@@ -169,9 +185,7 @@ fun HomeScreen(
                         }
                         AssistChip(
                             onClick = onOpenLatency,
-                            label = {
-                                Text("${latencyTitle(ui.latencyMode)} · ${latencyDelay(ui.latencyMode, ui.customLatencyMs)}")
-                            },
+                            label = { Text(latency) },
                             leadingIcon = { Icon(painterResource(R.drawable.ic_tune), null, Modifier.size(18.dp)) }
                         )
                     }
@@ -181,7 +195,7 @@ fun HomeScreen(
             }
         }
         // 投送按钮在标题栏；还没选音箱时，先引导去选
-        if (!configured && !busy) {
+        if (needSpeaker) {
             Button(
                 onClick = {
                     AppHaptics.confirm(view)
@@ -189,7 +203,7 @@ fun HomeScreen(
                 },
                 shapes = ButtonDefaults.shapes(),
                 modifier = Modifier
-                    .padding(start = 20.dp, end = 20.dp, bottom = 16.dp)
+                    .padding(start = 20.dp, end = 20.dp, bottom = 16.dp + contentPadding.calculateBottomPadding())
                     .heightIn(min = 56.dp)
             ) {
                 Icon(painterResource(R.drawable.ic_speaker), contentDescription = null)
@@ -213,21 +227,7 @@ fun CastButton(ui: CastController.UiState, onStart: () -> Unit, onStop: () -> Un
             else -> R.string.start_cast
         }
     )
-    Button(
-        onClick = {
-            AppHaptics.confirm(view)
-            if (busy) onStop() else onStart()
-        },
-        shapes = ButtonDefaults.shapes(),
-        colors = if (busy) {
-            ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.errorContainer,
-                contentColor = MaterialTheme.colorScheme.onErrorContainer
-            )
-        } else ButtonDefaults.buttonColors(),
-        contentPadding = PaddingValues(start = 14.dp, end = 18.dp),
-        modifier = modifier.semantics { contentDescription = description }
-    ) {
+    val content: @Composable RowScope.() -> Unit = {
         Icon(
             painterResource(if (busy) R.drawable.ic_stop else R.drawable.ic_play),
             contentDescription = null,
@@ -244,15 +244,47 @@ fun CastButton(ui: CastController.UiState, onStart: () -> Unit, onStop: () -> Un
             )
         )
     }
+    val onClick = {
+        AppHaptics.confirm(view)
+        if (busy) onStop() else onStart()
+    }
+    if (LocalGlass.current != null) {
+        val scheme = MaterialTheme.colorScheme
+        return GlassButton(
+            onClick,
+            modifier = modifier.semantics { contentDescription = description },
+            tint = (if (busy) scheme.error else scheme.primary).copy(alpha = 0.88f),
+            contentColor = scheme.onPrimary,
+            contentPadding = PaddingValues(start = 14.dp, end = 18.dp),
+            content = content
+        )
+    }
+    Button(
+        onClick = onClick,
+        shapes = ButtonDefaults.shapes(),
+        colors = if (busy) {
+            ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.errorContainer,
+                contentColor = MaterialTheme.colorScheme.onErrorContainer
+            )
+        } else ButtonDefaults.buttonColors(),
+        contentPadding = PaddingValues(start = 14.dp, end = 18.dp),
+        modifier = modifier.semantics { contentDescription = description },
+        content = content
+    )
 }
 
 @Composable
 private fun VolumeCard(volume: Float, config: DualConfig) {
     val speakers = config.activeSpeakers
+    val glass = LocalGlass.current != null
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceBright),
+        colors = if (glass) CardDefaults.cardColors(Color.Transparent, MaterialTheme.colorScheme.onSurface)
+        else CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceBright),
         shape = MaterialTheme.shapes.extraLarge,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (glass) Modifier.glass(RoundedCornerShape(34.dp)) else Modifier)
     ) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -288,7 +320,7 @@ private fun VolumeCard(volume: Float, config: DualConfig) {
 @Composable
 private fun RowScope.VolumeSlider(label: String, volume: Float, onChange: (Float) -> Unit, onDone: () -> Unit = {}) {
     val view = LocalView.current
-    Slider(
+    AppSlider(
         value = volume,
         onValueChange = {
             if (it.roundToInt() != volume.roundToInt()) AppHaptics.tick(view)
