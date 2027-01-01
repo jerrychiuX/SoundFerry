@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import com.homepodplus.app.AppHaptics
 import com.homepodplus.app.CastController
 import com.homepodplus.app.DualConfig
+import com.homepodplus.app.SpeakerLinks
 import com.homepodplus.app.R
 import com.homepodplus.app.update.ReleaseInfo
 import kotlin.math.roundToInt
@@ -191,7 +192,7 @@ fun HomeScreen(
                     }
                 }
 
-                VolumeCard(ui.volume, ui.dualConfig)
+                VolumeCard(ui.volume, ui.dualConfig, if (ui.connected) ui.lostSpeakers else emptyMap())
             }
         }
         // 投送按钮在标题栏；还没选音箱时，先引导去选
@@ -275,7 +276,8 @@ fun CastButton(ui: CastController.UiState, onStart: () -> Unit, onStop: () -> Un
 }
 
 @Composable
-private fun VolumeCard(volume: Float, config: DualConfig) {
+private fun VolumeCard(volume: Float, config: DualConfig, lost: Map<Int, SpeakerLinks.Link>) {
+    val context = LocalContext.current
     val speakers = config.activeSpeakers
     val glass = LocalGlass.current != null
     Card(
@@ -303,6 +305,27 @@ private fun VolumeCard(volume: Float, config: DualConfig) {
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = if (i == 0) 0.dp else 6.dp)
                     )
+                    val link = lost[i]
+                    if (link != null) {
+                        val reconnecting = link == SpeakerLinks.Link.RECONNECTING
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                stringResource(
+                                    when (link) {
+                                        SpeakerLinks.Link.RECONNECTING -> R.string.speaker_reconnecting
+                                        SpeakerLinks.Link.BUSY -> R.string.speaker_busy
+                                        else -> R.string.speaker_lost
+                                    }
+                                ),
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }
+                            )
+                            TextButton(onClick = { CastController.reconnectSpeaker(context, i) }, enabled = !reconnecting) {
+                                Text(stringResource(R.string.reconnect))
+                            }
+                        }
+                        return@forEachIndexed
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         VolumeSlider(
                             s.name,

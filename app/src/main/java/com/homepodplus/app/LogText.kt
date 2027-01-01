@@ -263,6 +263,11 @@ object LogText {
         事件帧解密成功 len={} => Event frame decrypted len={}
         音箱操作: {} => Speaker control: {}
         音箱上的音量改为 {}% => Volume changed on the speaker to {}%
+        其他音箱继续播放，{} 秒后自动重连 => The other speakers keep playing, reconnecting in {} s
+        其他音箱继续播放，等它空闲后自动重连 => The other speakers keep playing, reconnecting when this one is free
+        不再自动重连，可在投送页重新连接 => No longer reconnecting automatically, reconnect from the Cast page
+        其他音箱继续播放，可在投送页重新连接 => The other speakers keep playing, reconnect from the Cast page
+        正在重新连接 => Reconnecting
         音箱发来其他事件: {} => Other event from the speaker: {}
         事件通道断开: {} => Event channel closed: {}
         发送时钟已锁定: 捕获={} Hz 主时钟={} Hz => Send clock locked: capture={} Hz master={} Hz

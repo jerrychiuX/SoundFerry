@@ -158,6 +158,8 @@ object CastController {
         val pinPrompt: PinPrompt? = null,
         val lastError: String? = null,
         val targetNames: List<String> = emptyList(),
+        /** 投送中断开的音箱（按序号）；值表示是否正在重连。 */
+        val lostSpeakers: Map<Int, SpeakerLinks.Link> = emptyMap(),
         val currentDurationSeconds: Long = 0L,
         val lastDurationSeconds: Long = 0L
     )
@@ -433,6 +435,10 @@ object CastController {
         _state.update { it.copy(connected = value) }
     }
 
+    fun setLostSpeakers(lost: Map<Int, SpeakerLinks.Link>) {
+        _state.update { it.copy(lostSpeakers = lost) }
+    }
+
     fun setSilent(value: Boolean) {
         _state.update { it.copy(silent = value) }
     }
@@ -479,6 +485,7 @@ object CastController {
                 streaming = false,
                 status = reason ?: "未投送",
                 connected = false,
+                lostSpeakers = emptyMap(),
                 silent = false,
                 testToneOn = false,
                 // 下次开始时不超过设定的起始音量
@@ -635,6 +642,13 @@ object CastController {
         val st = _state.value
         updateDualConfig(st.dualConfig)
         contextForPrefs?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)?.edit()?.putFloat(KEY_VOLUME, st.volume)?.apply()
+    }
+
+    /** 投送中重新连接断开的那一台。 */
+    fun reconnectSpeaker(context: Context, index: Int) {
+        context.startService(
+            Intent(context, CastService::class.java).setAction(CastService.ACTION_RECONNECT).putExtra(CastService.EXTRA_INDEX, index)
+        )
     }
 
     /** 投送中切换到当前配置的音箱，沿用已授权的音频捕获。 */

@@ -28,6 +28,10 @@
     <string name="status_idle">Not casting</string>
     <string name="status_wait_pin">Waiting for the PIN</string>
     <string name="status_connecting">Connecting</string>
+    <string name="speaker_lost">Disconnected</string>
+    <string name="speaker_busy">In use, reconnects when free</string>
+    <string name="speaker_reconnecting">Reconnecting</string>
+    <string name="reconnect">Reconnect</string>
     <string name="status_ready">Ready</string>
     <string name="switch_speaker">Switch speaker</string>
     <string name="choose_speaker">Choose speaker</string>

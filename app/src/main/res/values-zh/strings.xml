@@ -28,6 +28,10 @@
     <string name="status_idle">未投送</string>
     <string name="status_wait_pin">等待输入 PIN</string>
     <string name="status_connecting">正在连接</string>
+    <string name="speaker_lost">已断开</string>
+    <string name="speaker_busy">音箱正在使用，空闲后自动重连</string>
+    <string name="speaker_reconnecting">正在重新连接</string>
+    <string name="reconnect">重新连接</string>
     <string name="status_ready">准备就绪</string>
     <string name="switch_speaker">切换音箱</string>
     <string name="choose_speaker">选择音箱</string>

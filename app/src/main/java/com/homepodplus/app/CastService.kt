@@ -22,7 +22,9 @@ import com.homepodplus.app.airplay.AirplayDevice
 import android.view.KeyEvent
 import com.homepodplus.app.airplay.MediaRemote
 import com.homepodplus.app.airplay.RaopSender
+import com.homepodplus.app.airplay.SpeakerStatus
 import com.homepodplus.app.audio.AudioCapture
+import kotlin.concurrent.thread
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,6 +37,8 @@ class CastService : Service() {
     companion object {
         const val ACTION_START = "com.homepodplus.app.action.START"
         const val ACTION_RETARGET = "com.homepodplus.app.action.RETARGET"
+        const val ACTION_RECONNECT = "com.homepodplus.app.action.RECONNECT"
+        const val EXTRA_INDEX = "index"
         const val ACTION_STOP = "com.homepodplus.app.action.STOP"
         const val ACTION_TEST_TONE = "com.homepodplus.app.action.TEST_TONE"
         const val ACTION_VOL_UP = "com.homepodplus.app.action.VOL_UP"
@@ -52,7 +56,8 @@ class CastService : Service() {
     @Volatile private var projection: MediaProjection? = null
     private var capture: AudioCapture? = null
     private val activeSenders = java.util.concurrent.CopyOnWriteArrayList<RaopSender>() // 切换音箱时采集线程仍在遍历
-    private var startedStates = BooleanArray(0)
+    @Volatile
+    private var links = SpeakerLinks(0)
     private var savedTargetDevices: List<AirplayDevice> = emptyList()
     @Volatile private var streamingSeconds: Long = 0L
     val sender1: RaopSender? get() = activeSenders.getOrNull(0)
@@ -132,6 +137,7 @@ class CastService : Service() {
             ACTION_TEST_TONE -> toggleTestTone()
             ACTION_START -> startCasting(intent)
             ACTION_RETARGET -> retarget()
+            ACTION_RECONNECT -> reconnectSpeaker(intent.getIntExtra(EXTRA_INDEX, -1), sessionGeneration, manual = true)
         }
         return START_NOT_STICKY
     }
@@ -231,7 +237,7 @@ class CastService : Service() {
         scope.launch {
             while (!stopping) {
                 kotlinx.coroutines.delay(1000L)
-                if (!stopping && startedStates.isNotEmpty() && startedStates.all { it }) {
+                if (!stopping && links.isLive()) {
                     streamingSeconds++
                     CastController.updateCurrentDuration(streamingSeconds)
                     val cfg = CastController.state.value.dualConfig
@@ -259,7 +265,8 @@ class CastService : Service() {
         }
 
         val gen = ++sessionGeneration
-        startedStates = BooleanArray(targetDevices.size) { false }
+        links = SpeakerLinks(targetDevices.size)
+        publishLinks()
         activeSenders.clear()
 
         for (i in targetDevices.indices) {
@@ -273,7 +280,7 @@ class CastService : Service() {
             proj,
             { samples, rate ->
                 hasCapturedPcm = true
-                val allConnected = startedStates.isNotEmpty() && startedStates.all { it }
+                val allConnected = links.isLive()
                 if (allConnected && !hasPushedFirstFrame) {
                     hasPushedFirstFrame = true
                     uiHandler.post { updateLiveNotification() }
@@ -412,23 +419,13 @@ class CastService : Service() {
 
                 override fun onStarted() {
                     if (gen != sessionGeneration) return
-                    if (index < startedStates.size) {
-                        startedStates[index] = true
-                    }
-                    val allConnected = startedStates.isNotEmpty() && startedStates.all { it }
-                    if (allConnected) {
-                        CastController.setStreamingMulti(activeSenders)
-                        CastController.setConnected(true)
-                    }
+                    links.started(index, SystemClock.elapsedRealtime())
+                    publishLinks()
                     val masterVol = CastController.state.value.volume
                     val config = CastController.state.value.dualConfig
                     val thisVol = config.calculateVolume(index, masterVol)
                     if (index < activeSenders.size) {
                         activeSenders[index].setVolume(thisVol.toDouble())
-                    }
-                    if (allConnected && hasCapturedPcm && !hasPushedFirstFrame) {
-                        hasPushedFirstFrame = true
-                        uiHandler.post { updateLiveNotification() }
                     }
                 }
 
@@ -438,18 +435,25 @@ class CastService : Service() {
                     if (reason?.contains("被设备的访问控制拒绝") == true) {
                         CastController.triggerAccessDeniedAlert()
                     }
-                    if (index < startedStates.size) {
-                        startedStates[index] = false
-                    }
-                    if (index == 0 || startedStates.none { it }) {
+                    val next = links.stopped(index, reason?.contains("连接被关闭") == true, SystemClock.elapsedRealtime())
+                    if (next == SpeakerLinks.Next.End) {
                         val dur = streamingSeconds
                         streamingSeconds = 0L
                         CastController.recordSessionFinished(dur)
                         CastController.resetConnection(reason)
                         cleanup()
                         stopSelf()
+                        return
+                    }
+                    publishLinks()
+                    if (next is SpeakerLinks.Next.Retry) {
+                        CastController.addLog("[${device.name}] 其他音箱继续播放，${next.delayMs / 1000} 秒后自动重连")
+                        uiHandler.postDelayed({ reconnectSpeaker(index, gen, manual = false) }, next.delayMs)
+                    } else if (next is SpeakerLinks.Next.WaitIdle) {
+                        CastController.addLog("[${device.name}] 其他音箱继续播放，等它空闲后自动重连")
+                        waitIdle(device, index, gen, next.ticket)
                     } else {
-                        uiHandler.post { updateLiveNotification() }
+                        CastController.addLog("[${device.name}] 其他音箱继续播放，可在投送页重新连接")
                     }
                 }
             }
@@ -459,6 +463,55 @@ class CastService : Service() {
             robustMode = CastController.state.value.robustMode
             alacOn = CastController.state.value.alacOn
             initialVolumePct = CastController.state.value.let { it.dualConfig.calculateVolume(index, it.volume) }.toDouble()
+        }
+    }
+
+    /** 把各台音箱的连接情况反映到界面和通知上。 */
+    private fun publishLinks() {
+        CastController.setLostSpeakers(links.lost())
+        if (!links.isLive()) return
+        CastController.setStreamingMulti(activeSenders)
+        CastController.setConnected(true)
+        if (hasCapturedPcm) hasPushedFirstFrame = true
+        uiHandler.post { updateLiveNotification() }
+    }
+
+    /** 只重连断开的那一台，其他音箱不受影响。 */
+    private fun reconnectSpeaker(index: Int, gen: Int, manual: Boolean) {
+        if (stopping || gen != sessionGeneration) return
+        val device = savedTargetDevices.getOrNull(index) ?: return
+        if (index >= activeSenders.size || !links.reconnect(index, manual)) return
+        CastController.addLog("[${device.name}] 正在重新连接")
+        val snd = createSender(device, index, gen)
+        snd.songInfo = AppSettings.state.value.songInfo
+        activeSenders[index] = snd
+        publishLinks()
+        snd.start()
+    }
+
+    /** 音箱被别的功能占用时定期查看，空闲后重连。 */
+    private fun waitIdle(device: AirplayDevice, index: Int, gen: Int, ticket: Int) {
+        val current = links
+        thread(name = "wait-idle", isDaemon = true) {
+            val watch = IdleWatch(SystemClock.elapsedRealtime())
+            var verdict = IdleWatch.Verdict.WAIT
+            SystemClock.sleep(IdleWatch.FIRST_READ_MS)
+            while (!stopping && gen == sessionGeneration && current.isWaiting(index, ticket)) {
+                verdict = watch.update(SpeakerStatus.isBusy(device.host, device.port), SystemClock.elapsedRealtime())
+                if (verdict != IdleWatch.Verdict.WAIT) break
+                SystemClock.sleep(IdleWatch.READ_EVERY_MS)
+            }
+            if (verdict == IdleWatch.Verdict.WAIT) return@thread
+            uiHandler.post {
+                if (stopping || gen != sessionGeneration || !current.isWaiting(index, ticket)) return@post
+                if (verdict == IdleWatch.Verdict.RECONNECT) {
+                    reconnectSpeaker(index, gen, manual = false)
+                } else {
+                    current.stopWaiting(index, ticket)
+                    CastController.addLog("[${device.name}] 不再自动重连，可在投送页重新连接")
+                    publishLinks()
+                }
+            }
         }
     }
 
@@ -484,7 +537,8 @@ class CastService : Service() {
         val gen = ++sessionGeneration
         val oldSenders = ArrayList(activeSenders)
         activeSenders.clear()
-        startedStates = BooleanArray(savedTargetDevices.size) { false }
+        links = SpeakerLinks(savedTargetDevices.size)
+        publishLinks()
 
         for (snd in oldSenders) {
             try {
@@ -553,7 +607,7 @@ class CastService : Service() {
         if (dur > 0L) {
             CastController.recordSessionFinished(dur)
         }
-        startedStates = BooleanArray(0)
+        links = SpeakerLinks(0)
         hasCapturedPcm = false
         hasPushedFirstFrame = false
         phoneMute.stop()
@@ -644,8 +698,7 @@ class CastService : Service() {
         if (stopping) return false
         val st = CastController.state.value
         if (!st.streaming) return false
-        val connectionsEstablished = startedStates.isNotEmpty() && startedStates.all { it }
-        return connectionsEstablished && hasPushedFirstFrame
+        return links.isLive() && hasPushedFirstFrame
     }
 
     private fun buildLiveNotification(volume: Int, config: DualConfig): Notification {
